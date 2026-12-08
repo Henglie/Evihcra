@@ -653,16 +653,38 @@ def main():
                 name = central[cursor + 46:cursor + 46 + name_len]
                 extra = central[cursor + 46 + name_len:cursor + 46 + name_len + extra_len]
                 if name == b"word/document.xml":
-                    return (name, flags, method, crc, csize, usize, extra, offset)
+                    return (name, flags, method, crc, csize, usize, extra, offset, need)
                 cursor += 46 + name_len + extra_len + comment_len
             raise AssertionError("word/document.xml not found in central directory")
+
+        def main_local_header(blob):
+            """Return (version_needed, flags, offset) of the word/document.xml
+            local file header."""
+            cursor = 0
+            while cursor < len(blob):
+                if blob[cursor:cursor + 4] != struct.pack("<I", 0x04034B50):
+                    break
+                name_len = struct.unpack("<H", blob[cursor + 26:cursor + 28])[0]
+                extra_len = struct.unpack("<H", blob[cursor + 28:cursor + 30])[0]
+                lname = blob[cursor + 30:cursor + 30 + name_len]
+                if lname == b"word/document.xml":
+                    version_needed = struct.unpack("<H", blob[cursor + 4:cursor + 6])[0]
+                    flags = struct.unpack("<H", blob[cursor + 6:cursor + 8])[0]
+                    return version_needed, flags, cursor
+                data_size = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
+                cursor += 30 + name_len + extra_len + data_size
+            raise AssertionError("word/document.xml local header not found")
 
         def zip64_unpacked():
             def build(source):
                 opc_input(source, doc_dynamic, dynamic, zip64_unpacked=True)
             source, _ = root / "zip64-extra-unpacked-size.docx", root / "zip64-extra-unpacked-size-output.docx"
             build(source)
-            name, flags, method, crc, csize, usize, extra, offset = central_main_entry(source.read_bytes())
+            blob = source.read_bytes()
+            name, flags, method, crc, csize, usize, extra, offset, cneed = central_main_entry(blob)
+            assert cneed == 45, f"central version needed is {cneed}, not 45"
+            lneed, _, _ = main_local_header(blob)
+            assert lneed == 45, f"local version needed is {lneed}, not 45"
             assert usize == 0xFFFFFFFF, "central size is not the ZIP64 placeholder"
             assert extra, "ZIP64 extra field is absent"
             hdr, data_size = struct.unpack("<HH", extra[:4])
@@ -679,26 +701,16 @@ def main():
             source, _ = root / "zip64-extra-offset.docx", root / "zip64-extra-offset-output.docx"
             build(source)
             blob = source.read_bytes()
-            name, flags, method, crc, csize, usize, extra, offset = central_main_entry(blob)
+            name, flags, method, crc, csize, usize, extra, offset, cneed = central_main_entry(blob)
+            assert cneed == 45, f"central version needed is {cneed}, not 45"
+            lneed, _, real_offset = main_local_header(blob)
+            assert lneed == 45, f"local version needed is {lneed}, not 45"
             assert offset == 0xFFFFFFFF, "central offset is not the ZIP64 placeholder"
             assert extra, "ZIP64 extra field is absent"
             hdr, data_size = struct.unpack("<HH", extra[:4])
             assert hdr == 0x0001, f"ZIP64 extra id is {hdr:#x}, not 0x0001"
             assert data_size == 8, f"ZIP64 extra size is {data_size}, not 8"
             # The stored extra value must equal the real local-header offset.
-            cursor, real_offset = 0, None
-            while cursor < len(blob):
-                if blob[cursor:cursor + 4] != struct.pack("<I", 0x04034B50):
-                    break
-                name_len = struct.unpack("<H", blob[cursor + 26:cursor + 28])[0]
-                extra_len = struct.unpack("<H", blob[cursor + 28:cursor + 30])[0]
-                lname = blob[cursor + 30:cursor + 30 + name_len]
-                if lname == b"word/document.xml":
-                    real_offset = cursor
-                    break
-                data_size2 = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
-                cursor += 30 + name_len + extra_len + data_size2
-            assert real_offset is not None, "main local header not found"
             assert struct.unpack("<Q", extra[4:12])[0] == real_offset, \
                 "ZIP64 extra offset does not match the real local header offset"
             check_input_fixture("zip64-extra-offset", build, doc_dynamic)
