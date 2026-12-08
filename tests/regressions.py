@@ -77,6 +77,205 @@ def document(path, raw, directory=False, crc=0):
     path.write_bytes(output)
 
 
+# --- Input compatibility fixtures (ZIP/OPC) -------------------------------
+# These construct raw DEFLATE streams and ZIP structures independently of the
+# Evihcra encoder, so that read_document() / ZipSource() input paths are
+# exercised against fixtures built only from the ZIP/DEFLATE specifications.
+
+def _put_bits(bits, value, width):
+    bits.extend((value >> bit) & 1 for bit in range(width))
+
+
+def deflate_stored_block(data, final=True):
+    """RFC 1951 BTYPE=0: an uncompressed (stored) DEFLATE block."""
+    bits = []
+    _put_bits(bits, 1 if final else 0, 1)
+    _put_bits(bits, 0, 2)  # BTYPE=00
+    while len(bits) % 8:
+        bits.append(0)
+    for byte in struct.pack("<HH", len(data), len(data) ^ 0xFFFF) + data:
+        for bit in range(8):
+            bits.append((byte >> bit) & 1)
+    result = bytearray((len(bits) + 7) // 8)
+    for bit, value in enumerate(bits):
+        result[bit // 8] |= value << (bit % 8)
+    return bytes(result)
+
+
+def _fixed_lit_dist():
+    """RFC 1951 §3.2.6 fixed literal/length alphabet -> {sym: (code, width)}."""
+    codes = {}
+    code = 0x30
+    for sym in range(0, 144):
+        codes[sym] = (code, 8); code += 1
+    code = 0x190
+    for sym in range(144, 256):
+        codes[sym] = (code, 9); code += 1
+    code = 0x00
+    for sym in range(256, 280):
+        codes[sym] = (code, 7); code += 1
+    code = 0xC0
+    for sym in range(280, 288):
+        codes[sym] = (code, 8); code += 1
+    return codes
+
+
+_FIXED_LIT = _fixed_lit_dist()
+_FIXED_DIST = {d: (d, 5) for d in range(32)}
+_LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43,
+             51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+_LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
+              4, 4, 4, 4, 5, 5, 5, 5, 0]
+_DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257,
+              385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289,
+              16385, 24577]
+
+
+def _emit(bits, sym, table):
+    """RFC 1951 §3.1.1: Huffman codes are packed MSB-first."""
+    code, width = table[sym]
+    for bit in range(width - 1, -1, -1):
+        bits.append((code >> bit) & 1)
+
+
+def deflate_fixed_block(data, final=True):
+    """RFC 1951 BTYPE=1: a fixed-Huffman block, with length/distance matches."""
+    bits = []
+    _put_bits(bits, 1 if final else 0, 1)
+    _put_bits(bits, 1, 2)  # BTYPE=01
+    i = 0
+    while i < len(data):
+        best_len, best_dist = 0, 0
+        for dist in range(1, min(i, 32768) + 1):
+            if data[i - dist] != data[i]:
+                continue
+            length = 0
+            while (i + length < len(data) and length < 258 and
+                   data[i - dist + length] == data[i + length]):
+                length += 1
+            if length >= 3 and length > best_len:
+                best_len, best_dist = length, dist
+        if best_len >= 3:
+            sym = 257
+            while sym < 285 and (_LEN_BASE[sym - 257] + (1 << _LEN_EXTRA[sym - 257]) - 1) < best_len:
+                sym += 1
+            _emit(bits, sym, _FIXED_LIT)
+            _put_bits(bits, best_len - _LEN_BASE[sym - 257], _LEN_EXTRA[sym - 257])
+            dsym = 29
+            while dsym > 0 and _DIST_BASE[dsym] > best_dist:
+                dsym -= 1
+            _emit(bits, dsym, _FIXED_DIST)
+            _put_bits(bits, best_dist - _DIST_BASE[dsym],
+                      dsym // 2 - 1 if dsym >= 4 else 0)
+            i += best_len
+        else:
+            _emit(bits, data[i], _FIXED_LIT)
+            i += 1
+    _emit(bits, 256, _FIXED_LIT)
+    result = bytearray((len(bits) + 7) // 8)
+    for bit, value in enumerate(bits):
+        result[bit // 8] |= value << (bit % 8)
+    return bytes(result)
+
+
+def deflate_btype(raw):
+    """Return (BFINAL, BTYPE) of the first DEFLATE block."""
+    return raw[0] & 1, (raw[0] >> 1) & 3
+
+
+def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
+              zip64_unpacked=False, zip64_offset=False, central_crc=None,
+              extra_parts=()):
+    """Build an OPC ZIP whose word/document.xml uses the given raw stream.
+
+    Central-directory CRC/sizes reflect the uncompressed data (per APPNOTE),
+    so the fixture is independently valid. bit3 writes a data descriptor;
+    zip64_unpacked/zip64_offset set 0xFFFFFFFF placeholders in the central
+    directory with the real 64-bit values in a ZIP64 extra field.
+    """
+    parts = [("[Content_Types].xml", b"<Types/>"), ("_rels/.rels", b"<Relationships/>")]
+    parts += list(extra_parts)
+    parts.append(("word/document.xml", main_data))
+    output, stored = bytearray(), []
+    for name, data in parts[:-1]:
+        nb = name.encode()
+        offset = len(output)
+        stored.append((name, data, offset))
+        crc = binascii.crc32(data) & 0xFFFFFFFF
+        output += struct.pack("<I5H3I2H", 0x04034B50, 20, 0x800, 0, 0, 33,
+                              crc, len(data), len(data), len(nb), 0) + nb + data
+    nb = parts[-1][0].encode()
+    main_offset = len(output)
+    main_crc = binascii.crc32(main_data) & 0xFFFFFFFF
+    real_crc = main_crc if central_crc is None else central_crc
+    flags = 0x800 | (0x08 if bit3 else 0)
+    if bit3:
+        output += struct.pack("<I5H3I2H", 0x04034B50, 20, flags, method, 0, 33,
+                              0, 0, 0, len(nb), 0) + nb + main_stream
+        output += struct.pack("<IIII", 0x08074B50, main_crc,
+                              len(main_stream), len(main_data))
+    else:
+        output += struct.pack("<I5H3I2H", 0x04034B50, 20, flags, method, 0, 33,
+                              main_crc, len(main_stream), len(main_data),
+                              len(nb), 0) + nb + main_stream
+    central = bytearray()
+    for name, data, offset in stored:
+        nb2 = name.encode()
+        crc = binascii.crc32(data) & 0xFFFFFFFF
+        central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, 0x800, 0, 0, 33,
+                               crc, len(data), len(data), len(nb2), 0, 0, 0, 0, 0,
+                               offset) + nb2
+    c_size = len(main_stream)
+    u_size = 0xFFFFFFFF if zip64_unpacked else len(main_data)
+    c_offset = 0xFFFFFFFF if zip64_offset else main_offset
+    extra = b""
+    if zip64_unpacked:
+        extra += struct.pack("<HHQ", 0x0001, 8, len(main_data))
+    if zip64_offset and not zip64_unpacked:
+        extra += struct.pack("<HHQ", 0x0001, 8, main_offset)
+    central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, flags, method, 0, 33,
+                           real_crc, c_size, u_size, len(nb), len(extra),
+                           0, 0, 0, 0, c_offset) + nb + extra
+    central_start = len(output)
+    output += central
+    output += struct.pack("<I4H2IH", 0x06054B50, 0, 0, len(parts), len(parts),
+                          len(central), central_start, 0)
+    path.write_bytes(output)
+    return path
+
+
+def zip64_many_members(path, count):
+    """Build a conforming OPC ZIP with count entries (real ZIP64 EOCD path)."""
+    parts = [("[Content_Types].xml", b"<Types/>"), ("_rels/.rels", b"<Relationships/>")]
+    parts += [(f"word/media/part{i}.bin", b"x" * 8) for i in range(count - 3)]
+    parts.append(("word/document.xml", b"<w:document/>"))
+    output, stored = bytearray(), []
+    for name, data in parts:
+        nb = name.encode()
+        offset = len(output)
+        stored.append((name, data, offset))
+        crc = binascii.crc32(data) & 0xFFFFFFFF
+        output += struct.pack("<I5H3I2H", 0x04034B50, 20, 0x800, 0, 0, 33,
+                              crc, len(data), len(data), len(nb), 0) + nb + data
+    central = bytearray()
+    for name, data, offset in stored:
+        nb = name.encode()
+        crc = binascii.crc32(data) & 0xFFFFFFFF
+        central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, 0x800, 0, 0, 33,
+                               crc, len(data), len(data), len(nb), 0, 0, 0, 0, 0,
+                               offset) + nb
+    central_start = len(output)
+    output += central
+    z64 = struct.pack("<IQHHIIQQQQ", 0x06064B50, 44, 45, 45, 0, 0,
+                      count, count, len(central), central_start)
+    locator = struct.pack("<IIQI", 0x07064B50, 0, central_start + len(central), 1)
+    eocd = struct.pack("<I4H2IH", 0x06054B50, 0, 0, 0xFFFF, 0xFFFF,
+                       0xFFFFFFFF, 0xFFFFFFFF, 0)
+    output += z64 + locator + eocd
+    path.write_bytes(output)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", type=Path, required=True)
@@ -311,6 +510,196 @@ def main():
                     assert not output.exists(), "Invalid document left an output"
                 assert not list(root.glob("*.tmp")), "Left a partial output"
             record(name, check_document)
+
+        # --- ZIP/OPC input compatibility: DEFLATE block types, data
+        # descriptors, and ZIP64 structures, each independently verified.
+        def roundtrip_ok(source, output, main_data):
+            """Evihcra must re-package the document, preserving every part."""
+            result = cli("create", source, "-o", output, "--json")
+            assert result.returncode == 0, result.stderr.decode()
+            with zipfile.ZipFile(source) as before, zipfile.ZipFile(output) as after:
+                assert before.namelist() == after.namelist()
+                assert all(before.read(n) == after.read(n) for n in before.namelist())
+            with zipfile.ZipFile(output) as after:
+                assert after.read("word/document.xml") == main_data
+            assert not list(root.glob("*.tmp")), "Left a partial output"
+
+        def check_input_fixture(name, build, main_data, expect_valid=True,
+                                expect_error="document_invalid"):
+            """Independently verify the fixture, then check Evihcra behavior."""
+            source, output = root / (name + ".docx"), root / (name + "-output.docx")
+            build(source)
+            try:
+                with zipfile.ZipFile(source) as archive:
+                    assert archive.testzip() is None
+                    for entry in archive.namelist():
+                        if entry == "word/document.xml":
+                            assert archive.read(entry) == main_data
+                independently_valid = True
+            except (zipfile.BadZipFile, zlib.error, AssertionError):
+                independently_valid = False
+            assert independently_valid == expect_valid, "Bad independent test fixture"
+            if expect_valid:
+                roundtrip_ok(source, output, main_data)
+            else:
+                result = cli("create", source, "-o", output, "--json")
+                assert result.returncode != 0, "Accepted invalid input"
+                assert json.loads(result.stderr)["error"] == expect_error, result.stderr.decode()
+                assert not output.exists(), "Invalid document left an output"
+                assert not list(root.glob("*.tmp")), "Left a partial output"
+
+        # A non-trivial document body so each DEFLATE block type is exercised.
+        doc_body = b"<w:document>" + b"x" * 4096 + b"</w:document>"
+        doc_dynamic = b"<w:document>Evihcra" + b"x" * 4096 + b"</w:document>"
+
+        def check_btype(name, stream, expected_btype, data):
+            assert deflate_btype(stream) == (1, expected_btype), \
+                f"{name}: fixture is not BTYPE={expected_btype}"
+            assert zlib.decompress(stream, -15) == data, f"{name}: fixture does not inflate"
+            def build(source):
+                opc_input(source, data, stream)
+            check_input_fixture(name, build, data)
+
+        def btype_stored():
+            check_btype("deflate-stored-block", deflate_stored_block(doc_body), 0, doc_body)
+        record("deflate-stored-block (BTYPE=0)", btype_stored)
+
+        def btype_fixed():
+            check_btype("deflate-fixed-huffman", deflate_fixed_block(doc_body), 1, doc_body)
+        record("deflate-fixed-huffman (BTYPE=1)", btype_fixed)
+
+        # Dynamic Huffman (BTYPE=2) is already exercised by empty_dynamic();
+        # confirm a non-empty dynamic stream also round-trips.
+        compressor = zlib.compressobj(level=6, wbits=-15)
+        dynamic = compressor.compress(doc_dynamic) + compressor.flush()
+        assert deflate_btype(dynamic) == (1, 2), "dynamic fixture is not BTYPE=2"
+
+        def btype_dynamic():
+            check_btype("deflate-dynamic-nonempty", dynamic, 2, doc_dynamic)
+        record("deflate-dynamic-nonempty (BTYPE=2)", btype_dynamic)
+
+        # Data descriptor (General Purpose Bit Flag bit 3) with a real descriptor.
+        def descriptor_ok():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, bit3=True)
+            # Verify the fixture actually sets bit 3 and carries a real data
+            # descriptor, not merely the flag.
+            source, _ = root / "data-descriptor-bit3.docx", root / "data-descriptor-bit3-output.docx"
+            build(source)
+            blob = source.read_bytes()
+            # Scan local headers to reach the main part and its flags.
+            cursor, main_flags = 0, None
+            while cursor < len(blob):
+                if blob[cursor:cursor + 4] != struct.pack("<I", 0x04034B50):
+                    break
+                lname_len = struct.unpack("<H", blob[cursor + 26:cursor + 28])[0]
+                lextra_len = struct.unpack("<H", blob[cursor + 28:cursor + 30])[0]
+                lname = blob[cursor + 30:cursor + 30 + lname_len]
+                if lname == b"word/document.xml":
+                    main_flags = struct.unpack("<H", blob[cursor + 6:cursor + 8])[0]
+                    descriptor_at = cursor + 30 + lname_len + lextra_len + len(dynamic)
+                    assert struct.unpack("<I", blob[descriptor_at:descriptor_at + 4])[0] == 0x08074B50, \
+                        "fixture has no data descriptor signature"
+                    break
+                ldata_len = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
+                cursor += 30 + lname_len + lextra_len + ldata_len
+            assert main_flags is not None, "main local header not found"
+            assert main_flags & 0x08, "fixture does not set bit 3"
+            check_input_fixture("data-descriptor-bit3", build, doc_dynamic)
+        record("data-descriptor bit 3 round-trip", descriptor_ok)
+
+        def descriptor_wrong_crc():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, bit3=True,
+                          central_crc=(binascii.crc32(doc_dynamic) & 0xFFFFFFFF) ^ 1)
+            check_input_fixture("data-descriptor-wrong-crc", build,
+                                doc_dynamic, expect_valid=False)
+        record("data descriptor rejects corrupt CRC", descriptor_wrong_crc)
+
+        # ZIP64 Extra Field (header ID 0x0001) with real 0xFFFFFFFF placeholders.
+        def central_main_entry(blob):
+            """Return (name, flags, method, crc, csize, usize, extra, offset) of
+            the word/document.xml central-directory entry."""
+            # EOCD is the final structure (comment length is zero here).
+            assert len(blob) >= 22, "document too short"
+            eocd = len(blob) - 22
+            assert struct.unpack("<I", blob[eocd:eocd + 4])[0] == 0x06054B50, "no EOCD"
+            central_start = struct.unpack("<I", blob[eocd + 16:eocd + 20])[0]
+            central = blob[central_start:]
+            cursor = 0
+            while cursor < len(central):
+                if central[cursor:cursor + 4] != struct.pack("<I", 0x02014B50):
+                    break
+                (sig, made, need, flags, method, mtime, mdate) = struct.unpack(
+                    "<IHHHHHH", central[cursor:cursor + 16])
+                crc, csize, usize = struct.unpack("<III", central[cursor + 16:cursor + 28])
+                name_len, extra_len, comment_len = struct.unpack(
+                    "<HHH", central[cursor + 28:cursor + 34])
+                offset = struct.unpack("<I", central[cursor + 42:cursor + 46])[0]
+                name = central[cursor + 46:cursor + 46 + name_len]
+                extra = central[cursor + 46 + name_len:cursor + 46 + name_len + extra_len]
+                if name == b"word/document.xml":
+                    return (name, flags, method, crc, csize, usize, extra, offset)
+                cursor += 46 + name_len + extra_len + comment_len
+            raise AssertionError("word/document.xml not found in central directory")
+
+        def zip64_unpacked():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, zip64_unpacked=True)
+            source, _ = root / "zip64-extra-unpacked-size.docx", root / "zip64-extra-unpacked-size-output.docx"
+            build(source)
+            name, flags, method, crc, csize, usize, extra, offset = central_main_entry(source.read_bytes())
+            assert usize == 0xFFFFFFFF, "central size is not the ZIP64 placeholder"
+            assert extra, "ZIP64 extra field is absent"
+            hdr, data_size = struct.unpack("<HH", extra[:4])
+            assert hdr == 0x0001, f"ZIP64 extra id is {hdr:#x}, not 0x0001"
+            assert data_size == 8, f"ZIP64 extra size is {data_size}, not 8"
+            assert struct.unpack("<Q", extra[4:12])[0] == len(doc_dynamic), \
+                "ZIP64 extra uncompressed size is wrong"
+            check_input_fixture("zip64-extra-unpacked-size", build, doc_dynamic)
+        record("zip64 extra field uncompressed size", zip64_unpacked)
+
+        def zip64_offset():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, zip64_offset=True)
+            source, _ = root / "zip64-extra-offset.docx", root / "zip64-extra-offset-output.docx"
+            build(source)
+            blob = source.read_bytes()
+            name, flags, method, crc, csize, usize, extra, offset = central_main_entry(blob)
+            assert offset == 0xFFFFFFFF, "central offset is not the ZIP64 placeholder"
+            assert extra, "ZIP64 extra field is absent"
+            hdr, data_size = struct.unpack("<HH", extra[:4])
+            assert hdr == 0x0001, f"ZIP64 extra id is {hdr:#x}, not 0x0001"
+            assert data_size == 8, f"ZIP64 extra size is {data_size}, not 8"
+            # The stored extra value must equal the real local-header offset.
+            cursor, real_offset = 0, None
+            while cursor < len(blob):
+                if blob[cursor:cursor + 4] != struct.pack("<I", 0x04034B50):
+                    break
+                name_len = struct.unpack("<H", blob[cursor + 26:cursor + 28])[0]
+                extra_len = struct.unpack("<H", blob[cursor + 28:cursor + 30])[0]
+                lname = blob[cursor + 30:cursor + 30 + name_len]
+                if lname == b"word/document.xml":
+                    real_offset = cursor
+                    break
+                data_size2 = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
+                cursor += 30 + name_len + extra_len + data_size2
+            assert real_offset is not None, "main local header not found"
+            assert struct.unpack("<Q", extra[4:12])[0] == real_offset, \
+                "ZIP64 extra offset does not match the real local header offset"
+            check_input_fixture("zip64-extra-offset", build, doc_dynamic)
+        record("zip64 extra field local offset", zip64_offset)
+
+        # ZIP64 EOCD + locator via a real >65535-entry OPC document.
+        def zip64_eocd():
+            source, output = root / "zip64-eocd.docx", root / "zip64-eocd-output.docx"
+            zip64_many_members(source, 65536)
+            with zipfile.ZipFile(source) as archive:
+                assert len(archive.infolist()) == 65536
+                assert archive.testzip() is None
+                assert archive.read("word/document.xml") == b"<w:document/>"
+            roundtrip_ok(source, output, b"<w:document/>")
+        record("zip64 EOCD + locator (65536 entries)", zip64_eocd)
 
     report = {"status": "PASS" if all(c["status"] == "PASS" for c in cases) else "FAIL",
               "exe_sha256": hashlib.sha256(exe.read_bytes()).hexdigest(), "cases": cases}
