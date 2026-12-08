@@ -209,13 +209,16 @@ def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
     main_crc = binascii.crc32(main_data) & 0xFFFFFFFF
     real_crc = main_crc if central_crc is None else central_crc
     flags = 0x800 | (0x08 if bit3 else 0)
+    # ZIP64 extended records require version needed to extract >= 4.5 (45).
+    zip64 = zip64_unpacked or zip64_offset
+    version = 45 if zip64 else 20
     if bit3:
-        output += struct.pack("<I5H3I2H", 0x04034B50, 20, flags, method, 0, 33,
+        output += struct.pack("<I5H3I2H", 0x04034B50, version, flags, method, 0, 33,
                               0, 0, 0, len(nb), 0) + nb + main_stream
         output += struct.pack("<IIII", 0x08074B50, main_crc,
                               len(main_stream), len(main_data))
     else:
-        output += struct.pack("<I5H3I2H", 0x04034B50, 20, flags, method, 0, 33,
+        output += struct.pack("<I5H3I2H", 0x04034B50, version, flags, method, 0, 33,
                               main_crc, len(main_stream), len(main_data),
                               len(nb), 0) + nb + main_stream
     central = bytearray()
@@ -233,7 +236,7 @@ def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
         extra += struct.pack("<HHQ", 0x0001, 8, len(main_data))
     if zip64_offset and not zip64_unpacked:
         extra += struct.pack("<HHQ", 0x0001, 8, main_offset)
-    central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, flags, method, 0, 33,
+    central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, version, flags, method, 0, 33,
                            real_crc, c_size, u_size, len(nb), len(extra),
                            0, 0, 0, 0, c_offset) + nb + extra
     central_start = len(output)
@@ -245,7 +248,12 @@ def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
 
 
 def zip64_many_members(path, count):
-    """Build a conforming OPC ZIP with count entries (real ZIP64 EOCD path)."""
+    """Build a ZIP container with count entries using a real ZIP64 EOCD.
+
+    The part names are OPC-style but [Content_Types].xml and _rels/.rels are
+    placeholder XML, so this exercises ZIP64 EOCD/locator reading; it is not a
+    validated OPC/Office document.
+    """
     parts = [("[Content_Types].xml", b"<Types/>"), ("_rels/.rels", b"<Relationships/>")]
     parts += [(f"word/media/part{i}.bin", b"x" * 8) for i in range(count - 3)]
     parts.append(("word/document.xml", b"<w:document/>"))
@@ -255,13 +263,13 @@ def zip64_many_members(path, count):
         offset = len(output)
         stored.append((name, data, offset))
         crc = binascii.crc32(data) & 0xFFFFFFFF
-        output += struct.pack("<I5H3I2H", 0x04034B50, 20, 0x800, 0, 0, 33,
+        output += struct.pack("<I5H3I2H", 0x04034B50, 45, 0x800, 0, 0, 33,
                               crc, len(data), len(data), len(nb), 0) + nb + data
     central = bytearray()
     for name, data, offset in stored:
         nb = name.encode()
         crc = binascii.crc32(data) & 0xFFFFFFFF
-        central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, 0x800, 0, 0, 33,
+        central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 45, 0x800, 0, 0, 33,
                                crc, len(data), len(data), len(nb), 0, 0, 0, 0, 0,
                                offset) + nb
     central_start = len(output)
@@ -598,8 +606,14 @@ def main():
                 if lname == b"word/document.xml":
                     main_flags = struct.unpack("<H", blob[cursor + 6:cursor + 8])[0]
                     descriptor_at = cursor + 30 + lname_len + lextra_len + len(dynamic)
-                    assert struct.unpack("<I", blob[descriptor_at:descriptor_at + 4])[0] == 0x08074B50, \
-                        "fixture has no data descriptor signature"
+                    # Data descriptor: signature + crc + compressed + uncompressed.
+                    sig, d_crc, d_csize, d_usize = struct.unpack(
+                        "<IIII", blob[descriptor_at:descriptor_at + 16])
+                    assert sig == 0x08074B50, "fixture has no data descriptor signature"
+                    assert d_crc == binascii.crc32(doc_dynamic) & 0xFFFFFFFF, \
+                        "data descriptor CRC is wrong"
+                    assert d_csize == len(dynamic), "data descriptor compressed size is wrong"
+                    assert d_usize == len(doc_dynamic), "data descriptor uncompressed size is wrong"
                     break
                 ldata_len = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
                 cursor += 30 + lname_len + lextra_len + ldata_len
