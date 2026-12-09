@@ -1,8 +1,8 @@
-<p align="center"><a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <b>Français</b> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <b>Français</b> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="Icône d’Evihcra" /></p>
 
-<h1 align="center">不压缩包 · Evihcra</h1>
+<h1 align="center">不压缩包 · Evihcra</h1> 
 
 <p align="center"><b>Des fichiers plus gros, toujours extractibles normalement.</b><br/>Formats d’archive standard, sans remplissage inutile. Traitement local, interface Windows native et ligne de commande.</p>
 
@@ -15,7 +15,7 @@
 
 <p align="center"><img src="docs/images/main-en.png" width="96%" alt="Evihcra crée un ZIP avec un ratio cible de 300 % ; interface anglaise" /></p>
 
-## ✨ Fonctionnalités
+## ✨ Fonctionnalités 
 
 - Créer, à partir de fichiers ou de dossiers, des **archives plus grosses que les données d’origine**, que les logiciels d’extraction habituels peuvent restaurer.
 - Saisir un ratio cible (ex. `300%`) ou une taille cible (ex. `10 MiB`), estimer le résultat atteignable, puis créer le fichier.

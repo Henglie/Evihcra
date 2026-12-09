@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">简体中文</a> · <b>日本語</b> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · </b>日本語</b> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="Evihcra のアイコン" /></p>
 
@@ -9,7 +9,7 @@
 ## 📥 ダウンロード
 
 - [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
-- Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android テストパッケージ。完全パッケージは Evihcra 自身でエンコードし、前の 5 パッケージは約 **10 MiB**。3 ABI の Android APK 自体が 10 MiB を超えるため、Android 完全パッケージは約 **24 MiB**。`SHA256SUMS.txt` を添付。[macOS ビルド状況](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。
+- Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android テストパッケージ。完全パッケージは Evihcra 自身でエンコードし、前の 5 パッケージは約 **10 MiB**。3 ABI の Android APK 自体が 10 MiB を超えるため、Android 完全パッケージは約 **24 MiB**。`SHA256SUMS.txt` を添付。[macOS ビルド状況](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。 
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · 抽出コード：`0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
 

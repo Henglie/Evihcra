@@ -1,8 +1,8 @@
-<p align="center"><a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <b>العربية</b> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <b>العربية</b> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="أيقونة Evihcra" /></p>
 
-<h1 align="center">Evihcra · 不压缩包</h1>
+<h1 align="center">Evihcra · 不压缩包</h1> 
 
 <p align="center" dir="rtl"><b>اجعل الملفات أكبر، مع بقائها قابلة للاستخراج بشكل طبيعي.</b><br/>صيغ أرشفة قياسية، بلا حشو عديم الفائدة. معالجة محلية، وواجهة Windows أصلية، وسطر أوامر.</p>
 

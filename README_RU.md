@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">简体中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <b>Русский</b> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <b>Русский</b> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="Значок Evihcra" /></p>
 
@@ -6,7 +6,7 @@
 
 <p align="center"><b>Файлы становятся больше, но по-прежнему нормально распаковываются.</b><br/>Стандартные форматы архивов без бессмысленного заполнения. Локальная обработка, нативный интерфейс Windows и CLI.</p>
 
-## 📥 Скачать
+## 📥 Скачать 
 
 - [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
 - Windows x64 / x86 / ARM64, CLI Linux x64, macOS Universal и тестовый пакет Android. Полные пакеты кодирует сама Evihcra: первые пять — примерно **10 MiB**. APK Android с тремя ABI уже больше 10 MiB, поэтому его полный пакет — примерно **24 MiB**. Прилагается `SHA256SUMS.txt`. [Статус сборки macOS](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
