@@ -184,14 +184,15 @@ def deflate_btype(raw):
 
 
 def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
-              zip64_unpacked=False, zip64_offset=False, central_crc=None,
-              extra_parts=()):
+              zip64_unpacked=False, zip64_compressed=False, zip64_offset=False,
+              central_crc=None, extra_parts=()):
     """Build an OPC ZIP whose word/document.xml uses the given raw stream.
 
     Central-directory CRC/sizes reflect the uncompressed data (per APPNOTE),
     so the fixture is independently valid. bit3 writes a data descriptor;
-    zip64_unpacked/zip64_offset set 0xFFFFFFFF placeholders in the central
-    directory with the real 64-bit values in a ZIP64 extra field.
+    zip64_unpacked/zip64_compressed/zip64_offset set 0xFFFFFFFF placeholders in
+    the central directory with the real 64-bit values in a ZIP64 extra field,
+    in APPNOTE order: uncompressed size, compressed size, local-header offset.
     """
     parts = [("[Content_Types].xml", b"<Types/>"), ("_rels/.rels", b"<Relationships/>")]
     parts += list(extra_parts)
@@ -210,7 +211,7 @@ def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
     real_crc = main_crc if central_crc is None else central_crc
     flags = 0x800 | (0x08 if bit3 else 0)
     # ZIP64 extended records require version needed to extract >= 4.5 (45).
-    zip64 = zip64_unpacked or zip64_offset
+    zip64 = zip64_unpacked or zip64_compressed or zip64_offset
     version = 45 if zip64 else 20
     if bit3:
         output += struct.pack("<I5H3I2H", 0x04034B50, version, flags, method, 0, 33,
@@ -228,14 +229,21 @@ def opc_input(path, main_data, main_stream, *, method=8, bit3=False,
         central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, 0x800, 0, 0, 33,
                                crc, len(data), len(data), len(nb2), 0, 0, 0, 0, 0,
                                offset) + nb2
-    c_size = len(main_stream)
+    c_size = 0xFFFFFFFF if zip64_compressed else len(main_stream)
     u_size = 0xFFFFFFFF if zip64_unpacked else len(main_data)
     c_offset = 0xFFFFFFFF if zip64_offset else main_offset
     extra = b""
-    if zip64_unpacked:
-        extra += struct.pack("<HHQ", 0x0001, 8, len(main_data))
-    if zip64_offset and not zip64_unpacked:
-        extra += struct.pack("<HHQ", 0x0001, 8, main_offset)
+    if zip64:
+        # APPNOTE 4.5.3: only placeholder fields appear, in fixed order
+        # (uncompressed size, compressed size, relative header offset).
+        values = b""
+        if zip64_unpacked:
+            values += struct.pack("<Q", len(main_data))
+        if zip64_compressed:
+            values += struct.pack("<Q", len(main_stream))
+        if zip64_offset:
+            values += struct.pack("<Q", main_offset)
+        extra = struct.pack("<HH", 0x0001, len(values)) + values
     central += struct.pack("<I6H3I5H2I", 0x02014B50, 20, version, flags, method, 0, 33,
                            real_crc, c_size, u_size, len(nb), len(extra),
                            0, 0, 0, 0, c_offset) + nb + extra
@@ -695,6 +703,27 @@ def main():
             check_input_fixture("zip64-extra-unpacked-size", build, doc_dynamic)
         record("zip64 extra field uncompressed size", zip64_unpacked)
 
+        def zip64_compressed():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, zip64_compressed=True)
+            source, _ = root / "zip64-extra-compressed-size.docx", root / "zip64-extra-compressed-size-output.docx"
+            build(source)
+            blob = source.read_bytes()
+            name, flags, method, crc, csize, usize, extra, offset, cneed = central_main_entry(blob)
+            assert cneed == 45, f"central version needed is {cneed}, not 45"
+            lneed, _, _ = main_local_header(blob)
+            assert lneed == 45, f"local version needed is {lneed}, not 45"
+            assert csize == 0xFFFFFFFF, "central compressed size is not the ZIP64 placeholder"
+            assert usize == len(doc_dynamic), "central uncompressed size should be the actual value"
+            assert extra, "ZIP64 extra field is absent"
+            hdr, data_size = struct.unpack("<HH", extra[:4])
+            assert hdr == 0x0001, f"ZIP64 extra id is {hdr:#x}, not 0x0001"
+            assert data_size == 8, f"ZIP64 extra size is {data_size}, not 8"
+            assert struct.unpack("<Q", extra[4:12])[0] == len(dynamic), \
+                "ZIP64 extra compressed size is wrong"
+            check_input_fixture("zip64-extra-compressed-size", build, doc_dynamic)
+        record("zip64 extra field compressed size", zip64_compressed)
+
         def zip64_offset():
             def build(source):
                 opc_input(source, doc_dynamic, dynamic, zip64_offset=True)
@@ -715,6 +744,33 @@ def main():
                 "ZIP64 extra offset does not match the real local header offset"
             check_input_fixture("zip64-extra-offset", build, doc_dynamic)
         record("zip64 extra field local offset", zip64_offset)
+
+        def zip64_combined():
+            def build(source):
+                opc_input(source, doc_dynamic, dynamic, zip64_unpacked=True,
+                          zip64_compressed=True, zip64_offset=True)
+            source, _ = root / "zip64-extra-combined.docx", root / "zip64-extra-combined-output.docx"
+            build(source)
+            blob = source.read_bytes()
+            name, flags, method, crc, csize, usize, extra, offset, cneed = central_main_entry(blob)
+            assert cneed == 45, f"central version needed is {cneed}, not 45"
+            lneed, _, real_offset = main_local_header(blob)
+            assert lneed == 45, f"local version needed is {lneed}, not 45"
+            # All three central-directory fields must be ZIP64 placeholders.
+            assert usize == 0xFFFFFFFF, "central uncompressed size is not a placeholder"
+            assert csize == 0xFFFFFFFF, "central compressed size is not a placeholder"
+            assert offset == 0xFFFFFFFF, "central offset is not a placeholder"
+            assert extra, "ZIP64 extra field is absent"
+            hdr, data_size = struct.unpack("<HH", extra[:4])
+            assert hdr == 0x0001, f"ZIP64 extra id is {hdr:#x}, not 0x0001"
+            assert data_size == 24, f"ZIP64 extra size is {data_size}, not 24"
+            # Exactly three 64-bit values, in APPNOTE order.
+            u64, c64, o64 = struct.unpack("<QQQ", extra[4:28])
+            assert u64 == len(doc_dynamic), "ZIP64 extra uncompressed size is wrong"
+            assert c64 == len(dynamic), "ZIP64 extra compressed size is wrong"
+            assert o64 == real_offset, "ZIP64 extra offset is wrong"
+            check_input_fixture("zip64-extra-combined", build, doc_dynamic)
+        record("zip64 extra field all placeholders", zip64_combined)
 
         # ZIP64 EOCD + locator via a real >65535-entry OPC document.
         def zip64_eocd():
