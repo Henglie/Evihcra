@@ -292,6 +292,45 @@ def zip64_many_members(path, count):
     return path
 
 
+def zip_central_order_input(path, doc_data, central_order):
+    """Build an OPC ZIP whose Central Directory order differs from the physical
+    Local File Header order (APPNOTE 6.3.9 §4.4.1.3 permits this).
+
+    The local records are written in a fixed physical order and are never moved;
+    only the central directory records are emitted in `central_order`. The XML
+    parts are lightweight placeholders, so this is not a validated OPC document.
+    """
+    local_order = ["[Content_Types].xml", "_rels/.rels", "word/document.xml"]
+    assert sorted(central_order) == sorted(local_order), "Central order is not a permutation of the local order"
+    compressor = zlib.compressobj(level=6, wbits=-15)
+    stream = compressor.compress(doc_data) + compressor.flush()
+    assert stream, "DEFLATE stream is empty"
+    payloads = {"[Content_Types].xml": b"<Types/>",
+                "_rels/.rels": b"<Relationships/>",
+                "word/document.xml": doc_data}
+    output, central = bytearray(), {}
+    for name in local_order:
+        data = payloads[name]
+        method = 8 if name == "word/document.xml" else 0
+        packed = stream if method == 8 else data
+        offset = len(output)
+        checksum = binascii.crc32(data) & 0xFFFFFFFF
+        nb = name.encode()
+        output += struct.pack("<I5H3I2H", 0x04034B50, 20, 0x800, method, 0, 33,
+                              checksum, len(packed), len(data), len(nb), 0) + nb + packed
+        central[name] = struct.pack("<I6H3I5H2I", 0x02014B50, 20, 20, 0x800, method, 0, 33,
+                                    checksum, len(packed), len(data), len(nb), 0, 0, 0, 0, 0,
+                                    offset) + nb
+    central_start = len(output)
+    for name in central_order:
+        output += central[name]
+    central_size = len(output) - central_start
+    output += struct.pack("<I4H2IH", 0x06054B50, 0, 0, len(local_order), len(local_order),
+                          central_size, central_start, 0)
+    path.write_bytes(output)
+    return stream
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", type=Path, required=True)
@@ -782,6 +821,67 @@ def main():
                 assert archive.read("word/document.xml") == b"<w:document/>"
             roundtrip_ok(source, output, b"<w:document/>")
         record("zip64 EOCD + locator (65536 entries)", zip64_eocd)
+
+        # --- ZIP/OPC input compatibility: Central Directory entry order is
+        # independent of the physical Local File Header order (APPNOTE 6.3.9 §4.4.1.3).
+        def zip_central_directory_order():
+            source, output = root / "central-directory-order.docx", root / "central-directory-order-output.docx"
+            central_order = ["word/document.xml", "[Content_Types].xml", "_rels/.rels"]
+            local_order = ["[Content_Types].xml", "_rels/.rels", "word/document.xml"]
+            stream = zip_central_order_input(source, doc_body, central_order)
+            blob = source.read_bytes()
+            expected = {"[Content_Types].xml": b"<Types/>",
+                        "_rels/.rels": b"<Relationships/>",
+                        "word/document.xml": doc_body}
+
+            with zipfile.ZipFile(source) as archive:
+                # 1. Python's zipfile accepts the archive.
+                assert archive.testzip() is None
+                # 2. infolist() reports the intended Central Directory order.
+                assert [e.filename for e in archive.infolist()] == central_order
+                # 3. header_offset values demonstrate physical order differs, and
+                #    each central entry points at the matching local header.
+                assert [e.filename for e in sorted(archive.infolist(), key=lambda e: e.header_offset)] == local_order
+                for info in archive.infolist():
+                    start = info.header_offset
+                    assert blob[start:start + 4] == struct.pack("<I", 0x04034B50)
+                    name_len = struct.unpack("<H", blob[start + 26:start + 28])[0]
+                    assert blob[start + 30:start + 30 + name_len] == info.filename.encode()
+                    # 4. Every entry can be read and matches its expected bytes.
+                    assert archive.read(info.filename) == expected[info.filename]
+                    assert info.CRC == binascii.crc32(expected[info.filename]) & 0xFFFFFFFF
+                    assert info.file_size == len(expected[info.filename])
+                    if info.filename == "word/document.xml":
+                        assert info.compress_type == zipfile.ZIP_DEFLATED
+                        assert info.compress_size == len(stream)
+                    else:
+                        assert info.compress_type == zipfile.ZIP_STORED
+                        assert info.compress_size == len(expected[info.filename])
+
+            # Physical local headers, read directly from the blob, stay put.
+            cursor, physical = 0, []
+            while cursor + 30 <= len(blob):
+                if blob[cursor:cursor + 4] != struct.pack("<I", 0x04034B50):
+                    break
+                name_len = struct.unpack("<H", blob[cursor + 26:cursor + 28])[0]
+                extra_len = struct.unpack("<H", blob[cursor + 28:cursor + 30])[0]
+                csize = struct.unpack("<I", blob[cursor + 18:cursor + 22])[0]
+                physical.append(blob[cursor + 30:cursor + 30 + name_len].decode())
+                cursor += 30 + name_len + extra_len + csize
+            assert physical == local_order, "physical local file header order changed"
+            assert physical != central_order, "fixture must exercise CD/local order mismatch"
+
+            # The DEFLATE stream is non-empty and genuine.
+            assert len(stream) > 0 and zlib.decompress(stream, -15) == doc_body
+
+            result = cli("create", source, "-o", output, "--json")
+            assert result.returncode == 0, result.stderr.decode()
+            with zipfile.ZipFile(output) as archive:
+                assert archive.testzip() is None
+                assert sorted(archive.namelist()) == sorted(expected)
+                assert all(archive.read(name) == data for name, data in expected.items())
+            assert not list(root.glob("*.tmp")), "Left a temporary file"
+        record("central directory order independent of local file header order", zip_central_directory_order)
 
     report = {"status": "PASS" if all(c["status"] == "PASS" for c in cases) else "FAIL",
               "exe_sha256": hashlib.sha256(exe.read_bytes()).hexdigest(), "cases": cases}
