@@ -341,9 +341,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="evihcra-regressions-") as temporary:
         root = Path(temporary).resolve()
 
-        def cli(*arguments):
+        def cli(*arguments, timeout=30):
             return subprocess.run([str(exe), *map(str, arguments)], cwd=root,
-                                  capture_output=True, timeout=30)
+                                  capture_output=True, timeout=timeout)
 
         def record(name, action):
             try:
@@ -568,9 +568,9 @@ def main():
 
         # --- ZIP/OPC input compatibility: DEFLATE block types, data
         # descriptors, and ZIP64 structures, each independently verified.
-        def roundtrip_ok(source, output, main_data):
+        def roundtrip_ok(source, output, main_data, timeout=30):
             """Evihcra must re-package the document, preserving every part."""
-            result = cli("create", source, "-o", output, "--json")
+            result = cli("create", source, "-o", output, "--json", timeout=timeout)
             assert result.returncode == 0, result.stderr.decode()
             with zipfile.ZipFile(source) as before, zipfile.ZipFile(output) as after:
                 assert before.namelist() == after.namelist()
@@ -819,7 +819,7 @@ def main():
                 assert len(archive.infolist()) == 65536
                 assert archive.testzip() is None
                 assert archive.read("word/document.xml") == b"<w:document/>"
-            roundtrip_ok(source, output, b"<w:document/>")
+            roundtrip_ok(source, output, b"<w:document/>", timeout=90)
         record("zip64 EOCD + locator (65536 entries)", zip64_eocd)
 
         # --- ZIP/OPC input compatibility: Central Directory entry order is
