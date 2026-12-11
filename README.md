@@ -216,7 +216,7 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 
 ## 📚 文档与许可
 
-- [介绍文章](介绍文章.md) · [开发说明](CONTRIBUTING.md) · [压缩率上下限数学证明](docs/BOUNDS_PROOF.md)
+- [介绍文章](介绍文章.md) · [开发说明](CONTRIBUTING.md) · [压缩率上下限数学证明](docs/BOUNDS_PROOF.md) · [位流与容器预算速查](docs/BITSTREAM_BUDGET.md)
 - 公开仓库：https://github.com/Henglie/Evihcra
 - 作者：恒烈 / Henglie / EternalBlaze。
 - 项目采用 [Apache License 2.0](LICENSE)；内置开源组件见 [NOTICE](NOTICE)。
