@@ -165,6 +165,7 @@ Tam sürüm geçmişi için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
 - [Linux.Do](https://linux.do) — bu proje LinuxDo topluluğuna değer verir!
 - Yerel macOS arayüzü için [@mitian233](https://github.com/mitian233)’e teşekkürler. [@xinaovo](https://github.com/xinaovo)’nun Linux GUI / AppImage prototipi [Issue #2](https://github.com/Henglie/Evihcra/issues/2) üzerinden ayrıca takip ediliyor.
 - Alt proje ve teşekkür: Rust bildirimsel yerel UI çatısı [Bern](https://github.com/AimesSoft/Bern) ile geliştirilip FFI üzerinden C/C++17 çekirdeğini yeniden kullanan ve macOS, Windows, Linux, Android ile iOS’u destekleyen üçüncü taraf yerel arayüz portu [evihcra-bern](https://github.com/MCDFsteve/evihcra-bern) için [@MCDFsteve](https://github.com/MCDFsteve)’e teşekkürler ([Issue #15](https://github.com/Henglie/Evihcra/issues/15)).
+- Alt proje ve teşekkür: çekirdeği WASM olarak derleyip tarayıcıda yerel olarak çalıştıran ve dosya yüklemeyen web sürümü [Evihcra-web](https://github.com/xinaovo/Evihcra-web) (çalıştırma başına 4 GiB çıktı sınırı) için [@xinaovo](https://github.com/xinaovo)’ya teşekkürler ([Issue #31](https://github.com/Henglie/Evihcra/issues/31)).
 
 ## ⭐ Yıldız geçmişi
 

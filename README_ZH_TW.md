@@ -209,6 +209,7 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 檔�
 - [Linux.Do](https://linux.do) — 本專案非常認同 LinuxDo 社群！
 - 感謝 [@mitian233](https://github.com/mitian233) 貢獻的原生 macOS 介面；[@xinaovo](https://github.com/xinaovo) 提供的 Linux GUI / AppImage 原型正在 [Issue #2](https://github.com/Henglie/Evihcra/issues/2) 中獨立追蹤。
 - 下游專案與致謝：感謝 [@MCDFsteve](https://github.com/MCDFsteve) 提供的第三方原生 UI 移植版 [evihcra-bern](https://github.com/MCDFsteve/evihcra-bern)（基於 Rust 宣告式原生 UI 框架 [Bern](https://github.com/AimesSoft/Bern)，透過 FFI 重複使用本專案的 C/C++17 核心，支援 macOS / Windows / Linux / Android / iOS 五端；見 [Issue #15](https://github.com/Henglie/Evihcra/issues/15)）。
+- 下游專案與致謝：感謝 [@xinaovo](https://github.com/xinaovo) 提供的網頁版 [Evihcra-web](https://github.com/xinaovo/Evihcra-web)（核心編譯為 WASM 在瀏覽器本機執行，不上傳檔案，單次輸出上限 4 GiB；見 [Issue #31](https://github.com/Henglie/Evihcra/issues/31)）。
 
 ## ⭐ Star 趨勢
 

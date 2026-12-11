@@ -185,6 +185,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 - [Linux.Do](https://linux.do) — this project thinks highly of the LinuxDo community!
 - Thanks to [@mitian233](https://github.com/mitian233) for the native macOS interface contribution. [@xinaovo](https://github.com/xinaovo)'s Linux GUI / AppImage prototype is tracked separately in [issue #2](https://github.com/Henglie/Evihcra/issues/2).
 - Downstream project & acknowledgement: thanks to [@MCDFsteve](https://github.com/MCDFsteve) for the third-party native UI port [evihcra-bern](https://github.com/MCDFsteve/evihcra-bern) (built with the Rust declarative native UI framework [Bern](https://github.com/AimesSoft/Bern), reusing Evihcra's C/C++17 core via FFI across macOS, Windows, Linux, Android and iOS; see [issue #15](https://github.com/Henglie/Evihcra/issues/15)).
+- Downstream project & acknowledgement: thanks to [@xinaovo](https://github.com/xinaovo) for the browser build [Evihcra-web](https://github.com/xinaovo/Evihcra-web) (core compiled to WASM and run locally in the browser with no file uploads, 4 GiB output ceiling per run; see [issue #31](https://github.com/Henglie/Evihcra/issues/31)).
 
 ## ⭐ Star history
 

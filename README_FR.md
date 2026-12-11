@@ -165,6 +165,7 @@ Historique complet dans [CHANGELOG.md](CHANGELOG.md).
 - [Linux.Do](https://linux.do) — ce projet apprécie beaucoup la communauté LinuxDo !
 - Merci à [@mitian233](https://github.com/mitian233) pour l’interface macOS native. Le prototype Linux GUI / AppImage de [@xinaovo](https://github.com/xinaovo) fait l’objet d’un suivi séparé dans l’[issue nº 2](https://github.com/Henglie/Evihcra/issues/2).
 - Projet aval et remerciements : merci à [@MCDFsteve](https://github.com/MCDFsteve) pour le portage tiers à interface native [evihcra-bern](https://github.com/MCDFsteve/evihcra-bern) (développé avec le framework Rust d’UI native déclarative [Bern](https://github.com/AimesSoft/Bern), réutilisant le cœur C/C++17 via FFI sur macOS, Windows, Linux, Android et iOS ; voir l’[issue nº 15](https://github.com/Henglie/Evihcra/issues/15)).
+- Projet aval et remerciements : merci à [@xinaovo](https://github.com/xinaovo) pour la version web [Evihcra-web](https://github.com/xinaovo/Evihcra-web) (cœur compilé en WASM et exécuté localement dans le navigateur, sans envoi de fichiers, plafond de sortie de 4 Gio par exécution ; voir l’[issue nº 31](https://github.com/Henglie/Evihcra/issues/31)).
 
 ## ⭐ Évolution des étoiles
 
