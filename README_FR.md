@@ -67,7 +67,7 @@ Les longueurs de codes et les nombres de blocs utiles sont discrets : chaque pou
 | docx / xlsx / pptx | Un document Office existant du type correspondant | Réencodage du ZIP interne, sans ZIP extérieur supplémentaire | Aucune |
 
 - Les noms Unicode sont acceptés. Pour des dossiers avec gzip, zlib ou XZ, choisir la combinaison TAR correspondante.
-- Pour l’interopérabilité, les mots de passe ZIP sont limités à l’ASCII imprimable. **Utiliser 7z AES-256 pour les mots de passe Unicode**.
+- Pour l’interopérabilité, les mots de passe ZIP sont limités à l’ASCII imprimable. **Utiliser 7z AES-256 pour les mots de passe Unicode**. En 7z AES-256, `--encrypt-header` chiffre aussi les noms de fichiers (désactivé par défaut).
 - ZipCrypto est une protection ancienne et faible. Le chiffrement 7z actuel protège les données, mais laisse les noms visibles. Une archive 7z ne contenant que des entrées vides ne peut pas utiliser le chiffrement des données.
 - RAR reste à l’étude dans une démarche indépendante et ouverte. Cette version ne crée pas de RAR et n’appelle pas WinRAR.
 - Le mode Office conserve les octets de toutes les parties : XML, médias, relations, etc. Le dénominateur est la taille du document d’entrée. L’ouverture réelle avec Word / Excel / PowerPoint 16.0 a été vérifiée ; WPS reste non testé. Les documents signés numériquement ou chiffrés au niveau ZIP sont exclus.

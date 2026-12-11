@@ -50,6 +50,7 @@ enum Id {
     Maximum,
     Encryption,
     Password,
+    HeaderEncryption,
     Preview,
     Create,
     Cancel,
@@ -394,6 +395,7 @@ void translate() {
                                                    {LRatio, app.usingSize ? "size_brief" : "ratio_brief"},
                                                    {LEncryption, "encryption_label"},
                                                    {LPassword, "password_short"},
+                                                   {HeaderEncryption, "encrypt_header_short"},
                                                    {LTimeMode, "mtime_short"},
                                                    {LCustomTime, "mtime_custom_short"},
                                                    {LOriginal, "original_short"},
@@ -528,9 +530,10 @@ void place_all(const std::vector<Placement> &places) {
 int side_height() {
     bool codec = selected_format() == "7z", level = selected_bloatli(),
          password = (selected_format() == "zip" || codec) && selection(Encryption) > 0,
+         headerEncryption = codec && selection(Encryption) == 1,
          customTime = selected_has_mtime() && selection(TimeMode) == 2;
     return 374 + (codec ? 30 : 0) + (level ? 30 : 0) + (password ? 30 : 0) +
-           (customTime ? 30 : 0);
+           (headerEncryption ? 26 : 0) + (customTime ? 30 : 0);
 }
 void layout_side() {
     if (!app.side || !app.c.count(Create))
@@ -560,6 +563,7 @@ void layout_side() {
     int shift = app.sideScroll;
     bool codec = selected_format() == "7z", level = selected_bloatli(),
          password = (selected_format() == "zip" || codec) && selection(Encryption) > 0,
+         headerEncryption = codec && selection(Encryption) == 1,
          customTime = selected_has_mtime() && selection(TimeMode) == 2;
     ShowWindow(app.c.at(Codec), codec ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(LCodec), codec ? SW_SHOW : SW_HIDE);
@@ -567,6 +571,7 @@ void layout_side() {
     ShowWindow(app.c.at(LLevel), level ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(Password), password ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(LPassword), password ? SW_SHOW : SW_HIDE);
+    ShowWindow(app.c.at(HeaderEncryption), headerEncryption ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(CustomTime), customTime ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(LCustomTime), customTime ? SW_SHOW : SW_HIDE);
     std::vector<Placement> positions;
@@ -599,6 +604,10 @@ void layout_side() {
         put(LPassword, 12, y + 2, labelWidth - 4, 21);
         put(Password, fieldX, y, fieldWidth, 24);
         y += 30;
+    }
+    if (headerEncryption) {
+        put(HeaderEncryption, fieldX, y, fieldWidth, 22);
+        y += 26;
     }
     row(LTimeMode, TimeMode);
     if (customTime) {
@@ -881,6 +890,8 @@ void controls() {
     add(Target, L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL, true, app.savedRatio.c_str());
     SendMessageW(app.c.at(Target), EM_SETLIMITTEXT, 24, 0);
     ui::bind_checkbox(add(Maximum, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX, true), app.appearance);
+    ui::bind_checkbox(add(HeaderEncryption, L"BUTTON", WS_TABSTOP | BS_AUTOCHECKBOX, true),
+                      app.appearance);
     add(Password, L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL | ES_PASSWORD, true);
     SendMessageW(app.c.at(Password), EM_SETLIMITTEXT, 1024, 0);
     add(CustomTime, L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL, true);
@@ -908,8 +919,8 @@ void controls() {
         previous = app.c.at(id);
     }
     previous = HWND_TOP;
-    for (int id : {Format, Codec, Level, Target, TargetUnit, Maximum, Encryption, Password, TimeMode,
-                   CustomTime, Preview, Create, Cancel, OpenFolder}) {
+    for (int id : {Format, Codec, Level, Target, TargetUnit, Maximum, Encryption, Password,
+                   HeaderEncryption, TimeMode, CustomTime, Preview, Create, Cancel, OpenFolder}) {
         SetWindowPos(app.c.at(id), previous, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         previous = app.c.at(id);
     }
@@ -1035,6 +1046,8 @@ Options options() {
     o.encryption = encryption == 1 ? "aes256" : encryption == 2 ? "zipcrypto" : "none";
     if (encryption)
         o.password = fs::path(value(Password)).u8string();
+    o.encrypt_header = o.format == "7z" && o.encryption == "aes256" &&
+                       SendMessageW(app.c.at(HeaderEncryption), BM_GETCHECK, 0, 0) == BST_CHECKED;
     o.mtime_mode = selected_has_mtime() ? selected_mtime_mode() : "source";
     if (o.mtime_mode == "custom") {
         o.custom_mtime = fs::path(value(CustomTime)).u8string();

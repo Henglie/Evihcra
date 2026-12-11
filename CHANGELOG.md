@@ -1,5 +1,12 @@
 # 更新日志
 
+## 未发布
+
+### 新增
+
+- 7z 支持加密文件名（Issue #28）：新增 `--encrypt-header`（仅 7z + AES-256，默认关闭，现有输出不变），把序列化头部用独立 salt/IV 的 AES-256-CBC 加密后写入数据流之后，再以 51 字节明文 EncodedHeader 存根（单 AES coder `{6,F1,7,1}`、CodersUnPackSize = 真实头部长度、CRC32 覆盖明文头部）指向它；无密码时成员名不可见，7-Zip 16.02 与 py7zr 1.1.4 双解码验证通过。长度增量闭式可算：`(align16(H) − H) + 51 + varint(pack_pos) + varint(pack_size) + varint(H)`，`--json` 新增 `header_encryption` 字段，`formats` 能力 JSON 声明 `header_encryption: ["7z"]`；Windows / macOS / Android 界面新增「加密文件名」复选框（仅 7z + AES-256 可见），九语言 README 与预算文档同步。
+- 测试：interop 增加头部加密的 7-Zip 独立列举/解压与错误密码拒绝用例；bounds_proof 新增第 9 块头部加密存根逐字段断言（存根布局、pack 位置、对齐长度、长度增量与成员名不泄漏）；doc_constants 同步加密头部常量锚点。
+
 ## 0.1.4
 
 ### 新增

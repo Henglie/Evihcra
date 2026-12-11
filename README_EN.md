@@ -67,7 +67,7 @@ Not every percentage is exactly representable: code lengths and nonempty block c
 | tar.gz / tar.zlib / tar.xz | Multiple files and folders | TAR + corresponding codec | None |
 | docx / xlsx / pptx | One existing matching Office document | Internal ZIP part reencoding | None |
 
-Unicode filenames are supported. Choose a TAR combination for folder input to gzip, zlib or XZ. ZIP passwords currently require printable ASCII for interoperability; use **7z AES-256 for Unicode passwords**. ZipCrypto is weak legacy protection. 7z currently encrypts file data, leaving filenames visible; empty-only 7z archives cannot use data encryption.
+Unicode filenames are supported. Choose a TAR combination for folder input to gzip, zlib or XZ. ZIP passwords currently require printable ASCII for interoperability; use **7z AES-256 for Unicode passwords**. ZipCrypto is weak legacy protection. 7z encrypts file data by default and can also encrypt the archive header with `--encrypt-header` (7z AES-256 only, off by default), which hides member names; empty-only 7z archives cannot use data encryption.
 
 RAR remains under independent open-source research. This build cannot create RAR files and does not invoke an external WinRAR backend.
 

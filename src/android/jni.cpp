@@ -58,7 +58,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_henglie_evihcra_Native_execute(JNIEnv *env, jobject, jobjectArray paths, jstring output,
     jstring format, jstring codec, jstring encryption, jstring password, jdouble target,
     jboolean maximum, jboolean write, jstring language, jint level,
-    jstring mtimeMode, jstring customMtime, jlong targetBytes) {
+    jstring mtimeMode, jstring customMtime, jlong targetBytes, jboolean encryptHeader) {
     using namespace evihcra;
     std::lock_guard<std::mutex> lock(task_mutex);
     cancelled = false;
@@ -90,6 +90,7 @@ Java_com_henglie_evihcra_Native_execute(JNIEnv *env, jobject, jobjectArray paths
         else
             options.target = target;
         options.maximize = maximum;
+        options.encrypt_header = encryptHeader;
         auto mode = utf8(env, mtimeMode);
         if (!mode.empty())
             options.mtime_mode = mode;

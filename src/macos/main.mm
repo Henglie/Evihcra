@@ -87,6 +87,7 @@ struct Job {
 
     NSButton *_addFiles, *_addFolders, *_remove, *_clear;
     NSButton *_browse, *_maximize, *_reveal, *_preview, *_create, *_cancel;
+    NSButton *_encryptHeader;
     NSPopUpButton *_settings;
     NSMapTable<NSControl *, NSString *> *_labels;
     std::string _language;
@@ -97,7 +98,7 @@ struct Job {
     NSString *_savedRatio;
     NSString *_savedSize;
     BOOL _usingSize;
-    NSGridRow *_customTimeRow;
+    NSGridRow *_customTimeRow, *_encryptHeaderRow;
     NSSecureTextField *_password;
     NSProgressIndicator *_progress;
     NSTimer *_timer;
@@ -364,6 +365,12 @@ struct Job {
     [_maximize setContentHuggingPriority:NSLayoutPriorityDefaultHigh
                           forOrientation:NSLayoutConstraintOrientationVertical];
     [_labels setObject:@"maximum" forKey:_maximize];
+    _encryptHeader = [NSButton checkboxWithTitle:[self tr:"encrypt_header_short"]
+                                          target:self
+                                          action:@selector(optionsChanged:)];
+    [_encryptHeader setContentHuggingPriority:NSLayoutPriorityDefaultHigh
+                               forOrientation:NSLayoutConstraintOrientationVertical];
+    [_labels setObject:@"encrypt_header_short" forKey:_encryptHeader];
     _password = [[NSSecureTextField alloc] init];
     _password.delegate = self;
     _customTime = [NSTextField textFieldWithString:@""];
@@ -377,11 +384,13 @@ struct Job {
         @[[NSTextField labelWithString:@""], _maximize],
         @[[self fieldLabel:"encryption_label" heading:NO], _encryption],
         @[[self fieldLabel:"password_short" heading:NO], _password],
+        @[[NSTextField labelWithString:@""], _encryptHeader],
         @[[self fieldLabel:"mtime_short" heading:NO], _mtime],
         @[[self fieldLabel:"mtime_custom_short" heading:NO], _customTime]
     ]];
     [grid setContentHuggingPriority:NSLayoutPriorityDefaultHigh
                      forOrientation:NSLayoutConstraintOrientationVertical];
+    _encryptHeaderRow = [grid rowAtIndex:grid.numberOfRows - 3];
     _customTimeRow = [grid rowAtIndex:grid.numberOfRows - 1];
     grid.rowSpacing = 10;
     grid.columnSpacing = 12;
@@ -520,6 +529,10 @@ struct Job {
     _mtime.enabled = !busy && hasMtime;
     _customTime.enabled = !busy && customTime;
     _customTimeRow.hidden = !customTime;
+    // Encrypted member names exist only for 7z + AES-256, so the option follows the encryption menu.
+    BOOL headerEncryption = seven && [selection(_encryption) isEqualToString:@"aes256"];
+    _encryptHeader.enabled = !busy && headerEncryption;
+    _encryptHeaderRow.hidden = !headerEncryption;
     _preview.enabled = _create.enabled = !busy && _inputs.count && _directory;
     _cancel.enabled = busy && !_job->cancelled.load(std::memory_order_relaxed);
     _reveal.enabled = !busy && _lastArchive;
@@ -748,6 +761,8 @@ struct Job {
     }
     if (options.encryption != "none")
         options.password = _password.stringValue.UTF8String;
+    options.encrypt_header = options.format == "7z" && options.encryption == "aes256" &&
+                             _encryptHeader.state == NSControlStateValueOn;
     for (NSURL *input in _inputs)
         options.inputs.push_back(path(input));
     NSURL *destination = [_directory URLByAppendingPathComponent:name isDirectory:NO];
