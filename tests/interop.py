@@ -194,6 +194,37 @@ def main():
                 assert p.returncode != 0, "wrong password accepted"
             cases.append({"case": f"{fmt}/{codec}/{encryption}", "archive_bytes": dest.stat().st_size})
 
+        # Header encryption (issue #28): the serialized header is AES-CBC encrypted and
+        # described by a plaintext stub, so no member name is reachable without the
+        # password while plan sizes and 7-Zip interop stay exact.
+        header_member = root / "header-member.bin"
+        header_member.write_bytes(samples[2] * 3)
+        for codec in ("lzma2", "bzip2"):
+            dest = root / f"header-encrypted-{codec}.7z"
+            options = ["--format", "7z", "--codec", codec, "--encryption", "aes256",
+                       "--encrypt-header", "--target", "1", "--mtime", "fixed"]
+            preview = cli("plan", [header_member], root / "header-plan.7z", *options,
+                          password="header-pass-2026")
+            result = cli("create", [header_member], dest, *options, password="header-pass-2026")
+            assert result["header_encryption"] is True and preview["header_encryption"] is True
+            assert dest.stat().st_size == result["archive_bytes"] == preview["archive_bytes"]
+            sealed = subprocess.run([str(seven), "l", str(dest)], capture_output=True, timeout=60)
+            assert sealed.returncode != 0, "header encryption leaked a listing without a password"
+            assert header_member.name.encode() not in sealed.stdout + sealed.stderr
+            opened = subprocess.run([str(seven), "l", "-pheader-pass-2026", str(dest)],
+                                    capture_output=True, timeout=60)
+            assert opened.returncode == 0, opened.stderr.decode("utf-8", "replace")
+            assert header_member.name.encode() in opened.stdout
+            assert (unpack7(dest, "header-pass-2026") / header_member.name).read_bytes() == header_member.read_bytes()
+            wrong = subprocess.run([str(seven), "t", str(dest), "-pwrong-password"],
+                                   capture_output=True, timeout=60)
+            assert wrong.returncode != 0, "wrong password accepted for an encrypted header"
+            cases.append({"case": f"7z/{codec}/header-encryption",
+                          "archive_bytes": dest.stat().st_size})
+        cli("create", [header_member], root / "header-rejected.zip", "--format", "zip",
+            "--encryption", "aes256", "--encrypt-header", password="header-pass-2026",
+            error="header_encryption")
+
         directory = root / "目录 with spaces"
         (directory / "空目录").mkdir(parents=True)
         (directory / "empty").write_bytes(b"")
