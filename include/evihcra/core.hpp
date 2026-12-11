@@ -23,6 +23,9 @@ struct Options {
     std::string codec = "deflate";
     std::string encryption = "none";
     std::string password;
+    // 7z only: encrypt the archive header so member names need the password.
+    // Requires encryption == "aes256"; the flag never changes plain output.
+    bool encrypt_header = false;
     double target = 300.0;
     double tolerance = -1.0; // percentage points; negative means nearest representable
     bool maximize = false;

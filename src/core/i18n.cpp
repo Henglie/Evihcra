@@ -56,6 +56,7 @@ std::string text(const std::string &key, const std::string &language) {
                "  Bloatli (.br / .tar.br): -q, --quality 0..11 (default 11)\n"
                "  decompress FILE.br [-o FILE] | test FILE.br\n"
                "  --encryption none|aes256|zipcrypto\n"
+               "  --encrypt-header (7z AES-256 only; hides member names)\n"
                "  --mtime source|now|fixed|YYYY-MM-DD[ HH:MM[:SS]]\n"
                "  --ask-password | --password-stdin\n"
                "  --max-blocks N --max-input-mib N --max-output-mib N (0 = ∞)\n"
@@ -105,6 +106,7 @@ std::string text(const std::string &key, const std::string &language) {
         {"size_brief", {"指定目标产物大小；实际值受格式约束", "Target archive size; formats use discrete sizes"}},
         {"password_short", {"密码", "Password"}},
         {"password_not_saved", {"密码不会保存", "Password is not saved"}},
+        {"encrypt_header_short", {"加密文件名", "Encrypt file names"}},
         {"mtime_short", {"修改时间", "Modified time"}},
         {"mtime_source", {"源文件时间", "Source file time"}},
         {"mtime_now", {"当前系统时间", "System time"}},
@@ -225,6 +227,9 @@ std::string text(const std::string &key, const std::string &language) {
         {"encryption",
          {"当前格式不支持所选加密方式。",
           "The selected encryption is unavailable for this format."}},
+        {"header_encryption",
+         {"加密文件名目前仅支持 7z + AES-256。",
+          "Header encryption currently requires 7z with AES-256."}},
         {"password_required", {"请提供非空密码。", "A nonempty password is required."}},
         {"unused_password",
          {"提供了密码，但尚未启用加密。", "A password was supplied without enabling encryption."}},
