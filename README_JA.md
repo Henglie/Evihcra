@@ -8,7 +8,7 @@
 
 ## 📥 ダウンロード
 
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android テストパッケージ。完全パッケージは Evihcra 自身でエンコードし、前の 5 パッケージは約 **10 MiB**。3 ABI の Android APK 自体が 10 MiB を超えるため、Android 完全パッケージは約 **24 MiB**。`SHA256SUMS.txt` を添付。[macOS ビルド状況](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。 
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · 抽出コード：`0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,11 +151,11 @@ ZIP32 のサイズ、オフセット、項目数の範囲を超えると ZIP64 �
 
 ## 📝 更新内容
 
-### 0.1.3
+### 0.1.4
 
-- **追加**：目標バイトサイズでの見積もり・作成（`--target-size` / `--size-tolerance` および各 GUI の単位切替、@bupt-lxc に感謝）。アーカイブ更新日時モード（`--mtime`：元ファイル／現在／カスタム／固定 `1980-01-01`）。
-- **改善**：Bloatli レベル 11 の最大膨張上限を引き上げ（@maxinglo に感謝）。ダウンストリーム `evihcra-bern` の謝辞およびパッケージ検証時の Android APK バージョン照合を追加。
-- **修正**：Windows の Office 拡張子重複、7z ディレクトリメタデータ、旧 Windows SDK の `NOMINMAX` ビルド、CLI 引数境界、Office 再符号化の Huffman/CRC 検証を修正。
+- **追加**：DEFLATE の混在幅通常ブロックと 15-bit fat block の計画・符号化（Issue #20）。圧縮率上下限の数学証明と検証スクリプト（@0jiyejia0 に感謝）。ビットストリーム／コンテナ予算の早見表と定数整合テスト（@siquxhe に感謝）。繁体字中国語 README（@0w0d に感謝）。
+- **改善**：3 プラットフォーム CI に独立デコーダ相互運用・8 言語ローカライズ・回帰・Google Brotli クロス検証を追加（@siquxhe に感謝）。ZIP / OPC 入力互換性の回帰を追加（@takomitkm に感謝）。Web 版ダウンストリーム `Evihcra-web` の謝辞を追加（@xinaovo）。
+- **修正**：`README_ZH_TW.md` が追跡済みだが配布マニフェスト未登録のため `tools/distribution.py` が `.gitignore drift` を報告していた問題を修正。
 
 完全な履歴は [CHANGELOG.md](CHANGELOG.md) を参照してください。
 

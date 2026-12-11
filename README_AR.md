@@ -8,7 +8,7 @@
 
 ## 📥 التنزيل
 
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - حزم Windows x64 / x86 / ARM64، وسطر أوامر Linux x64، وحزمة macOS Universal، وحزمة Android تجريبية. يرمّز Evihcra الحزم الكاملة بنفسه: نحو **10 MiB** للحزم الخمس الأولى. ملف APK لـ Android بثلاث معماريات ABI يتجاوز أصلًا 10 MiB، لذا تبلغ حزمته الكاملة نحو **24 MiB**. يُرفق `SHA256SUMS.txt`. [حالة بناء macOS](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · رمز الوصول: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,11 +151,11 @@
 
 ## 📝 التحديثات
 
-### 0.1.3
+### 0.1.4
 
-- **إضافات**: التخطيط والإنشاء حسب الحجم المستهدف بالبايت (`--target-size` / `--size-tolerance` ومبدّل الوحدات في الواجهات، شكرًا لـ @bupt-lxc)؛ أوضاع وقت تعديل الأرشيف (`--mtime`: المصدر، الحالي، مخصص، أو ثابت `1980-01-01`).
-- **تحسينات**: رفع الحد الأعلى لتضخيم Bloatli في المستوى 11 (شكرًا لـ @maxinglo)؛ إضافة شكر للمشروع اللاحق `evihcra-bern` وفحص إصدار APK لأندرويد أثناء التحزيم.
-- **إصلاحات**: تكرار لاحقات Office على Windows، بيانات مجلدات 7z، بناء GDI+ مع `NOMINMAX`، حدود معاملات CLI، وتدقيق أشجار هوفمان/CRC في إعادة ترميز Office.
+- **إضافات**: كتل DEFLATE عادية بعرض مختلط مع تخطيط وترميز كتل fat بطول 15 بت (Issue #20)؛ إثبات رياضي لحدود نسبة الضغط مع سكربت تحقق (شكرًا لـ @0jiyejia0)؛ مرجع سريع لميزانيات التدفق الثنائي والحاوية مع اختبار اتساق الثوابت (شكرًا لـ @siquxhe)؛ ملف README بالصينية التقليدية (شكرًا لـ @0w0d).
+- **تحسينات**: تشغيل CI على ثلاث منصات الآن للتوافق مع مفككات مستقلة، والتعريب بثماني لغات، واختبارات الانحدار، والتحقق المتقاطع مع Google Brotli (شكرًا لـ @siquxhe)؛ إضافة اختبارات انحدار لتوافق مدخلات ZIP / OPC (شكرًا لـ @takomitkm)؛ إضافة شكر للمشروع اللاحق `Evihcra-web` (@xinaovo).
+- **إصلاحات**: كان `README_ZH_TW.md` متتبعًا لكنه غير مسجل في بيان التوزيع، مما يجعل `tools/distribution.py` يبلغ عن `.gitignore drift`.
 
 السجل الكامل في [CHANGELOG.md](CHANGELOG.md).
 

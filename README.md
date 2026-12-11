@@ -8,7 +8,7 @@
  
 ## 📥 下载
 
-- GitHub Releases：[v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- GitHub Releases：[v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android 测试包；完整包均由 Evihcra 自己编码，前五包约 **10 MiB**。Android 三架构 APK 本身超过 10 MiB，完整包约 **24 MiB**；附 `SHA256SUMS.txt`。构建状态见 [Actions](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。
 - 百度网盘下载：[https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000)
 - 夸克网盘下载：[https://pan.quark.cn/s/886145399d4d](https://pan.quark.cn/s/886145399d4d)
@@ -195,11 +195,11 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 
 ## 📝 更新日志
 
-### 0.1.3
+### 0.1.4
 
-- **新增**：支持按目标字节大小规划与生成归档（`--target-size` / `--size-tolerance`、三端界面单位切换，感谢 @bupt-lxc）；新增归档修改时间模式（`--mtime`：源文件 / 当前 / 自定义 / 固定 `1980-01-01`）。
-- **优化**：提升 Bloatli 11 级膨胀上限（感谢 @maxinglo）；增补下游五端原生移植版 `evihcra-bern` 致谢与 Android APK 打包版本核验。
-- **修复**：修复 Office 格式切换后缀叠加、7z 目录元数据、旧版 Windows SDK `NOMINMAX` 编译、CLI 参数边界及 Office 哈夫曼/CRC 校验问题。
+- **新增**：支持 DEFLATE 混合宽度普通块与 15-bit fat block 规划及编码（Issue #20）；新增压缩率上下限数学证明与验证脚本（感谢 @0jiyejia0）；新增位流与容器预算速查表及常量一致性测试（感谢 @siquxhe）；新增繁体中文 README（感谢 @0w0d）。
+- **优化**：三平台 CI 接入独立解码器互通、八语言本地化、回归与 Google Brotli 交叉校验（感谢 @siquxhe）；补充 ZIP / OPC 输入兼容性回归（感谢 @takomitkm）；增补网页版下游 `Evihcra-web` 致谢（@xinaovo）。
+- **修复**：修复 `README_ZH_TW.md` 未登记进发行清单导致 `tools/distribution.py` 报 `.gitignore drift` 的问题。
 
 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 

@@ -8,14 +8,14 @@
 
 ## 📥 Download 
 
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal and an Android test package. Evihcra encodes the complete packages itself: about **10 MiB** for the first five. The three-ABI Android APK already exceeds 10 MiB, so its complete package is about **24 MiB**. Includes `SHA256SUMS.txt`. [macOS build status](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Access code: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
 
 <p align="center"><img src="docs/images/main-en.png" width="96%" alt="Evihcra creates a ZIP archive at a target ratio of 300%" /></p>
 
-**Version 0.1.3** · [Henglie/Evihcra](https://github.com/Henglie/Evihcra)
+**Version 0.1.4** · [Henglie/Evihcra](https://github.com/Henglie/Evihcra)
 
 ## ✨ What it does
 
@@ -171,11 +171,11 @@ The complete package includes [`实验文件/`](实验文件/) (experiment files
 
 ## 📝 Changes
 
-### 0.1.3
+### 0.1.4
 
-- **Added**: Target archive byte-size planning and creation (`--target-size` / `--size-tolerance` and GUI unit selectors, thanks to @bupt-lxc); archive modification time modes (`--mtime`: source, now, custom, or fixed `1980-01-01`).
-- **Improved**: Higher Bloatli level-11 expansion ceiling (thanks to @maxinglo); added downstream `evihcra-bern` acknowledgement and Android APK version checks during packaging.
-- **Fixed**: Repeated Office filename suffixes on Windows, 7z directory metadata, older Windows SDK `NOMINMAX` GDI+ build, CLI option boundaries, and stricter Office Huffman/CRC validation.
+- **Added**: DEFLATE mixed-width regular blocks with 15-bit fat block planning and encoding (issue #20); compression-ratio bounds proof and verification script (thanks to @0jiyejia0); bitstream and container budget reference with a constant-consistency test (thanks to @siquxhe); Traditional Chinese README (thanks to @0w0d).
+- **Improved**: Three-platform CI now runs independent-decoder interop, eight-language localization, regressions and Google Brotli cross-checks (thanks to @siquxhe); added ZIP / OPC input compatibility regressions (thanks to @takomitkm); added the `Evihcra-web` downstream acknowledgement (@xinaovo).
+- **Fixed**: `README_ZH_TW.md` was tracked but missing from the distribution manifest, which made `tools/distribution.py` report `.gitignore drift`.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 

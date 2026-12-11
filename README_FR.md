@@ -8,7 +8,7 @@
 
 ## 📥 Téléchargement
 
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64, CLI Linux x64, macOS Universal et paquet de test Android. Evihcra encode lui-même les paquets complets : environ **10 MiB** pour les cinq premiers. L’APK Android à trois ABI dépasse déjà 10 MiB ; son paquet complet fait donc environ **24 MiB**. Fichier `SHA256SUMS.txt` fourni. [État de la compilation macOS](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Code d’accès : `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,11 +151,11 @@ Si cette expérience un peu absurde vous plaît, le bouton de soutien dans la fe
 
 ## 📝 Nouveautés
 
-### 0.1.3
+### 0.1.4
 
-- **Ajouts** : planification et création selon une taille cible en octets (`--target-size` / `--size-tolerance` et sélecteur d’unité dans les interfaces, merci à @bupt-lxc) ; modes d’horodatage d’archive (`--mtime` : source, actuel, personnalisé ou fixe `1980-01-01`).
-- **Améliorations** : plafond d’expansion Bloatli niveau 11 relevé (merci à @maxinglo) ; ajout du projet aval `evihcra-bern` aux remerciements et vérification de version de l’APK Android lors de l’empaquetage.
-- **Corrections** : extensions Office dupliquées sous Windows, métadonnées de dossiers 7z, compilation GDI+ sous `NOMINMAX`, cas limites d’arguments CLI et validation Huffman/CRC lors du réencodage Office.
+- **Ajouts** : blocs DEFLATE ordinaires à largeurs mixtes avec planification et encodage de blocs fat 15 bits (issue nº 20) ; preuve mathématique des bornes de taux de compression et script de vérification (merci à @0jiyejia0) ; aide-mémoire des budgets de flux binaire et de conteneur avec test de cohérence des constantes (merci à @siquxhe) ; README en chinois traditionnel (merci à @0w0d).
+- **Améliorations** : la CI triple plateforme exécute désormais l’interopérabilité avec décodeurs indépendants, la localisation en huit langues, les régressions et la contre-vérification Google Brotli (merci à @siquxhe) ; ajout de régressions de compatibilité d’entrée ZIP / OPC (merci à @takomitkm) ; ajout du projet aval web `Evihcra-web` aux remerciements (@xinaovo).
+- **Corrections** : `README_ZH_TW.md` était suivi mais absent du manifeste de distribution, ce qui faisait échouer `tools/distribution.py` avec `.gitignore drift`.
 
 Historique complet dans [CHANGELOG.md](CHANGELOG.md).
 

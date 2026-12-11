@@ -8,7 +8,7 @@
 
 ## 📥 다운로드
  
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal, Android 테스트 패키지. 전체 패키지는 Evihcra 자체로 인코딩하며 앞의 다섯 패키지는 약 **10 MiB**입니다. 3 ABI Android APK 자체가 10 MiB를 초과하므로 Android 전체 패키지는 약 **24 MiB**입니다. `SHA256SUMS.txt`를 제공합니다. [macOS 빌드 상태](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [바이두 넷디스크](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · 추출 코드: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,11 +151,11 @@ ZIP32의 크기, 오프셋, 항목 수 범위를 넘으면 자동으로 ZIP64를
 
 ## 📝 변경 사항
 
-### 0.1.3
+### 0.1.4
 
-- **추가**: 목표 바이트 크기 기반 계획·생성(`--target-size` / `--size-tolerance` 및 각 GUI 단위 선택, @bupt-lxc 기여). 아카이브 수정 시간 모드(`--mtime`: 원본 / 현재 / 사용자 지정 / 고정 `1980-01-01`).
-- **개선**: Bloatli 레벨 11 최대 팽창 상한 향상(@maxinglo 기여). 다운스트림 `evihcra-bern` 감사 표기 및 패키징 시 Android APK 버전 일치 검사 추가.
-- **수정**: Windows Office 확장자 중복, 7z 디렉터리 메타데이터, 구 Windows SDK `NOMINMAX` 빌드, CLI 인수 경계, Office 재인코딩 Huffman/CRC 검증 수정.
+- **추가**: DEFLATE 혼합 폭 일반 블록과 15-bit fat block 계획·인코딩(Issue #20). 압축률 상하한 수학 증명 및 검증 스크립트(@0jiyejia0 기여). 비트스트림·컨테이너 예산 요약표와 상수 일관성 테스트(@siquxhe 기여). 번체 중문 README(@0w0d 기여).
+- **개선**: 3개 플랫폼 CI에 독립 디코더 상호운용, 8개 언어 현지화, 회귀, Google Brotli 교차 검증 추가(@siquxhe 기여). ZIP / OPC 입력 호환성 회귀 추가(@takomitkm 기여). 웹 다운스트림 `Evihcra-web` 감사 표기 추가(@xinaovo).
+- **수정**: `README_ZH_TW.md`가 추적되지만 배포 매니페스트에 없어 `tools/distribution.py`가 `.gitignore drift`를 보고하던 문제 수정.
 
 전체 기록은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
 

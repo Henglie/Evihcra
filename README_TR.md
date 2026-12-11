@@ -8,7 +8,7 @@
 
 ## 📥 İndirme
  
-- [GitHub Releases · v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal ve Android test paketi. Tam paketleri Evihcra’nın kendisi kodlar: ilk beşi yaklaşık **10 MiB**. Üç ABI içeren Android APK zaten 10 MiB’ı aştığından tam Android paketi yaklaşık **24 MiB** olur. `SHA256SUMS.txt` eklenir. [macOS derleme durumu](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Erişim kodu: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,11 +151,11 @@ Bu biraz tuhaf deney hoşunuza gittiyse Hakkında penceresindeki destek düğmes
 
 ## 📝 Değişiklikler
 
-### 0.1.3
+### 0.1.4
 
-- **Yeni**: Hedef bayt boyutuna göre planlama ve arşiv oluşturma (`--target-size` / `--size-tolerance` ve arayüz birim seçicileri, @bupt-lxc’ye teşekkürler); arşiv değişiklik zamanı modları (`--mtime`: kaynak, şimdiki zaman, özel veya sabit `1980-01-01`).
-- **İyileştirme**: Bloatli 11. seviye genişleme üst sınırı yükseltildi (@maxinglo’ya teşekkürler); `evihcra-bern` alt projesi teşekkürü ve paketleme sırasında Android APK sürüm doğrulaması eklendi.
-- **Düzeltme**: Windows’ta yinelenen Office dosya uzantıları, 7z klasör üstverisi, eski Windows SDK `NOMINMAX` GDI+ derlemesi, CLI seçenek sınırları ve Office yeniden kodlama Huffman/CRC doğrulaması düzeltildi.
+- **Yeni**: Karışık genişlikli normal DEFLATE blokları ile 15-bit fat block planlama ve kodlama (Issue #20); sıkıştırma oranı alt/üst sınırlarının matematiksel kanıtı ve doğrulama betiği (@0jiyejia0’ya teşekkürler); bit akışı ve kapsayıcı bütçesi hızlı başvuru tablosu ile sabit tutarlılık testi (@siquxhe’ye teşekkürler); Geleneksel Çince README (@0w0d’ye teşekkürler).
+- **İyileştirme**: Üç platformlu CI artık bağımsız çözücü birlikte çalışabilirliği, sekiz dilli yerelleştirmeyi, regresyonları ve Google Brotli çapraz doğrulamasını çalıştırıyor (@siquxhe’ye teşekkürler); ZIP / OPC girdi uyumluluğu regresyonları eklendi (@takomitkm’ye teşekkürler); web alt projesi `Evihcra-web` teşekkürü eklendi (@xinaovo).
+- **Düzeltme**: `README_ZH_TW.md` izleniyordu ancak dağıtım bildiriminde kayıtlı değildi; bu da `tools/distribution.py` aracının `.gitignore drift` bildirmesine yol açıyordu.
 
 Tam sürüm geçmişi için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
 

@@ -8,7 +8,7 @@
 
 ## 📥 下載
 
-- GitHub Releases：[v0.1.3](https://github.com/Henglie/Evihcra/releases/tag/v0.1.3)
+- GitHub Releases：[v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android 測試版；完整版均由 Evihcra 自己編碼，前五份檔案大小約 **10 MiB**。Android 三架構 APK 本身超過 10 MiB，完整檔案約 **24 MiB**；附 `SHA256SUMS.txt`。建置狀態見 [Actions](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。
 - 百度網盤下載：[https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000)
 - 夸克網盤下載：[https://pan.quark.cn/s/886145399d4d](https://pan.quark.cn/s/886145399d4d)
@@ -195,11 +195,11 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 檔�
 
 ## 📝 更新紀錄
 
-### 0.1.3
+### 0.1.4
 
-- **新增**：支援根據目標位元組大小規劃與生成壓縮檔（`--target-size` / `--size-tolerance`、三種作業系統的介面都可切換比例、檔案大小壓縮模式，感謝 @bupt-lxc）；新增壓縮檔修改時間模式（`--mtime`：來源檔案 / 目前時間 / 自訂 / 固定 `1980-01-01`）。
-- **最佳化**：提升 Bloatli 11 級的膨脹上限（感謝 @maxinglo）；補充下游五個作業系統原生移植版 `evihcra-bern` 致謝與 Android APK 打包版本核對。
-- **修正**：修正 Office 格式切換後副檔名重複疊加、7z 目錄中繼資料、舊版 Windows SDK `NOMINMAX` 編譯、CLI 參數邊界，以及 Office 霍夫曼/CRC 驗證問題。
+- **新增**：支援 DEFLATE 混合寬度普通區塊與 15-bit fat block 規劃及編碼（Issue #20）；新增壓縮率上下限數學證明與驗證腳本（感謝 @0jiyejia0）；新增位元流與容器預算速查表及常數一致性測試（感謝 @siquxhe）；新增繁體中文 README（感謝 @0w0d）。
+- **最佳化**：三平台 CI 接入獨立解碼器互通、八語言在地化、回歸與 Google Brotli 交叉驗證（感謝 @siquxhe）；補充 ZIP / OPC 輸入相容性回歸（感謝 @takomitkm）；增補網頁版下游 `Evihcra-web` 致謝（@xinaovo）。
+- **修正**：修正 `README_ZH_TW.md` 未登記進發行清單導致 `tools/distribution.py` 報 `.gitignore drift` 的問題。
 
 完整歷史見 [CHANGELOG.md](CHANGELOG.md)。
 

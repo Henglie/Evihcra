@@ -1,5 +1,30 @@
 # 更新日志
 
+## 0.1.4
+
+### 新增
+
+- 支持 DEFLATE 混合宽度普通块与 15-bit fat block 的规划与编码（Issue #20）：在目标比例仍有误差时，于 9–14 位基础宽度上叠加 15 位最宽表头块，仅在误差严格更小时替换原方案。
+- 新增压缩率上下限数学证明文档（中英双语）与可执行验证脚本 `tests/bounds_proof.py`（感谢 @0jiyejia0，PR #22）。
+- 新增实现侧位流与容器预算速查表 `docs/BITSTREAM_BUDGET.md` 与常量一致性测试 `tests/doc_constants_check.py`，把文档常量与源码、公式、证明三者绑定防腐烂（感谢 @siquxhe，PR #33）。
+- 新增繁体中文 README（感谢 @0w0d，PR #30）。
+
+### 优化
+
+- 三平台 CI 矩阵在 `ctest` 之外接入独立解码器互通、八语言本地化、0.1.1 回归与 Google Brotli 交叉校验，并按平台留存证据（感谢 @siquxhe，PR #32）。
+- 补充 ZIP / OPC 输入兼容性回归：DEFLATE 三种块类型、Data Descriptor、ZIP64 组合占位与 Central Directory 顺序独立性（感谢 @takomitkm，PR #26 / #27）。
+- 九语言 README 增补网页版下游项目 `Evihcra-web`（@xinaovo，Issue #31）社区致谢。
+
+### 修复
+
+- 修复 `README_ZH_TW.md` 已跟踪但未登记进发行清单，导致 `tools/distribution.py` 报 `.gitignore drift` 且该文件被判为未分类的问题。
+
+### 已知限制
+
+- RAR 编码仍在独立开源研究中，暂不提供 RAR 创建，也不调用外部 WinRAR。
+- Windows ARM64 与 Android ARM 架构已完成构建，尚未完成目标真机验收；带数字签名或 ZIP 加密的 Office 文档暂不支持重编码。
+- 7z 加密文件名（加密头）尚未实现，见 Issue #28。
+
 ## 0.1.3
 
 ### 新增
