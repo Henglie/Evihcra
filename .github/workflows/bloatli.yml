@@ -28,6 +28,14 @@ jobs:
             choco install 7zip -y --no-progress
           }
 
+      - name: Ensure Brotli (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command brotli -ErrorAction SilentlyContinue)) {
+            choco install brotli -y --no-progress
+          }
+
       - name: Prepare Python environment (python-docx for regression_011)
         id: py
         shell: bash
@@ -96,7 +104,10 @@ jobs:
           set -euo pipefail
           if [ "${{ runner.os }}" = "Windows" ]; then
             EXE="build/bloatli/evihcra-cli.exe"
-            "${{ steps.py.outputs.path }}" tests/bloatli.py --exe "$EXE" --report evidence/bloatli.json
+            BROTLI="$(command -v brotli || true)"
+            if [ -z "$BROTLI" ]; then echo "brotli CLI not found on PATH after Ensure Brotli step" >&2; exit 1; fi
+            "${{ steps.py.outputs.path }}" tests/bloatli.py --exe "$EXE" --brotli "$BROTLI" --report evidence/bloatli.json
+            "${{ steps.py.outputs.path }}" -c "import json; d=json.load(open('evidence/bloatli.json',encoding='utf-8')); assert d.get('independent_google') is True, 'Google Brotli cross-check missing'"
           else
             EXE="build/bloatli/evihcra-cli"
             if [ "${{ runner.os }}" = "macOS" ]; then BROTLI="$(command -v brotli)"; else BROTLI="/usr/bin/brotli"; fi
