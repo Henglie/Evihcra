@@ -56,6 +56,7 @@
 !/README_ZH_TW.md 
 !/VERSION
 !/distribution/manifest.json
+!/docs/BITSTREAM_BUDGET.md
 !/docs/BOUNDS_PROOF.md
 !/docs/BOUNDS_PROOF_EN.md
 !/platforms/android/app/build.gradle.kts
@@ -66,6 +67,7 @@
 !/tests/bloatli.py
 !/tests/bounds_proof.py
 !/tests/core_tests.cpp
+!/tests/doc_constants_check.py
 !/tests/gui_languages.py
 !/tests/gui_smoke.py
 !/tests/interop.py
