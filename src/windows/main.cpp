@@ -407,9 +407,15 @@ void translate() {
         set(id, tr(key));
     SetWindowTextW(app.window, (tr("app") + L"  " + wide(EVIHCRA_VERSION)).c_str());
     int encryption = std::max(0, selection(Encryption));
-    std::vector<std::wstring> items{tr("none"), L"AES-256"};
-    if (selected_format() == "zip")
+    std::vector<std::wstring> items{tr("none")};
+    if (selected_format() == "zip") {
+        items.push_back(L"AES-128");
+        items.push_back(L"AES-192");
+        items.push_back(L"AES-256");
         items.push_back(tr("zipcrypto_short"));
+    } else if (selected_format() == "7z") {
+        items.push_back(L"AES-256");
+    }
     combo(Encryption, items, encryption);
     int timeMode = std::max(0, selection(TimeMode));
     combo(TimeMode, {tr("mtime_source"), tr("mtime_now"), tr("mtime_custom"), tr("mtime_fixed")},
@@ -1045,7 +1051,16 @@ Options options() {
     if (bloatli)
         o.bloatli_quality = selected_level();
     int encryption = (o.format == "zip" || o.format == "7z") ? selection(Encryption) : 0;
-    o.encryption = encryption == 1 ? "aes256" : encryption == 2 ? "zipcrypto" : "none";
+    if (o.format == "zip") {
+        o.encryption = encryption == 1 ? "aes128"
+                     : encryption == 2 ? "aes192"
+                     : encryption == 3 ? "aes256"
+                     : encryption == 4 ? "zipcrypto" : "none";
+    } else if (o.format == "7z") {
+        o.encryption = encryption == 1 ? "aes256" : "none";
+    } else {
+        o.encryption = "none";
+    }
     if (encryption)
         o.password = fs::path(value(Password)).u8string();
     o.encrypt_header = o.format == "7z" && o.encryption == "aes256" &&

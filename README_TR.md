@@ -22,7 +22,7 @@
 - En üst düzeye çıkarma seçeneği, mevcut kodlama şablonunun “verimsizliğini” sonuna kadar kullanır: DEFLATE her bayt için bir blok kullanır ve her blokta RFC 1951’in izin verdiği en geniş dinamik başlığı yazar, ham akış yaklaşık **28950%** olur (ardışık GZIP üyeleriyle yaklaşık **31000%**); XZ her bayt için 4 filtreli ve SHA-256 sağlamalı bağımsız bir Stream kullanır, yaklaşık **11200%**; 7z LZMA2 her bayt için LZMA ile kodlanmış bir parça kullanır, yaklaşık **1200%**; Bloatli 11. düzeyde **96250%**’e, BZip2 ise 6 domino zinciri tablosuyla **522300%**’e ulaşır ([sınırların matematiksel kanıtı, İngilizce](docs/BOUNDS_PROOF_EN.md)).
 - Akışlı okuma, yazma ve şifreleme. Varsayılan giriş/çıkış boyutu, üye sayısı veya blok sayısı sınırı yoktur; büyük ZIP’lerde ZIP64 otomatik kullanılır.
 - ZIP, 7z, gzip, zlib, XZ ve klasörler için TAR birleşimleri üretir.
-- İçeriği ZIP AES-256, ZipCrypto veya 7z AES-256 ile korur.
+- İçeriği ZIP AES-128/192/256, ZipCrypto veya 7z AES-256 ile korur.
 - Betikler ve yapay zekâ araçları için CLI üzerinden tahmin, oluşturma, JSON çıktısı ve sıkı oran toleransı sunar.
 - docx / xlsx / pptx içindeki ZIP’i yeniden kodlar; belge parçalarının içeriğini ve özgün biçimde açılabilmesini korur.
 - Arayüz ve CLI; Çince, Japonca, Korece, İngilizce, Fransızca, Rusça, Arapça ve Türkçeyi destekler. Arapça için RTL yerleşimi vardır.
@@ -58,7 +58,7 @@ Kod uzunlukları ve dolu veri bloğu sayıları ayrık olduğundan her yüzdeye 
 
 | Biçim | Girdi | Kodlama | Parola koruması |
 |---|---|---|---|
-| ZIP | Birden çok dosya, klasör ve boş girdi | DEFLATE | AES-256 AE-2 / ZipCrypto |
+| ZIP | Birden çok dosya, klasör ve boş girdi | DEFLATE | AES-128/192/256 AE-2 / ZipCrypto |
 | 7z | Birden çok dosya, klasör ve boş girdi | DEFLATE / LZMA2 | 7z AES-256 |
 | gzip / zlib | Tek dosya | DEFLATE | Yok |
 | XZ | Tek dosya | LZMA2 | Yok |

@@ -185,18 +185,24 @@ class ZipCryptoSink final : public Sink {
 };
 class ZipAesSink final : public Sink {
   public:
-    ZipAesSink(Sink &output, const std::string &password, const Control &control)
-        : output_(output), control_(control) {
-        auto salt = random_bytes(16);
-        Secret keys(66);
+    ZipAesSink(Sink &output, const std::string &password, unsigned strength,
+               const Control &control)
+        : output_(output), control_(control), strength_(strength) {
+        // WinZip AES: key = strength/8 bytes, salt = key/2, and the PBKDF2 output
+        // is 2*key + 2 bytes (AES key + HMAC key + 2-byte verification value).
+        const std::size_t key_len = strength_ / 8;
+        const std::size_t salt_len = key_len / 2;
+        const std::size_t derived_len = 2 * key_len + 2;
+        auto salt = random_bytes(salt_len);
+        Secret keys(derived_len);
         checked(mbedtls_pkcs5_pbkdf2_hmac_ext(
             MBEDTLS_MD_SHA1, reinterpret_cast<const unsigned char *>(password.data()),
-            password.size(), salt.data(), salt.size(), 1000, 66, keys.data.data()));
-        checked(mbedtls_aes_setkey_enc(&aes_.ctx, keys.data.data(), 256));
+            password.size(), salt.data(), salt.size(), 1000, derived_len, keys.data.data()));
+        checked(mbedtls_aes_setkey_enc(&aes_.ctx, keys.data.data(), strength_));
         checked(mbedtls_md_setup(&mac_.ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA1), 1));
-        checked(mbedtls_md_hmac_starts(&mac_.ctx, keys.data.data() + 32, 32));
-        salt.push_back(keys.data[64]);
-        salt.push_back(keys.data[65]);
+        checked(mbedtls_md_hmac_starts(&mac_.ctx, keys.data.data() + key_len, key_len));
+        salt.push_back(keys.data[2 * key_len]);
+        salt.push_back(keys.data[2 * key_len + 1]);
         output_.bytes(salt);
     }
     ~ZipAesSink() {
@@ -240,6 +246,7 @@ class ZipAesSink final : public Sink {
   private:
     Sink &output_;
     Control control_;
+    unsigned strength_;
     Aes aes_;
     Digest mac_;
     std::array<std::uint8_t, 16> mask_{};
@@ -333,9 +340,16 @@ std::unique_ptr<Sink> zip_encrypt_sink(Sink &output, const std::string &password
     control.check();
     if (method == "zipcrypto")
         return std::make_unique<ZipCryptoSink>(output, password, crc, control);
-    if (method == "aes256")
-        return std::make_unique<ZipAesSink>(output, password, control);
-    throw Error("encryption");
+    unsigned strength = 0;
+    if (method == "aes128")
+        strength = 128;
+    else if (method == "aes192")
+        strength = 192;
+    else if (method == "aes256")
+        strength = 256;
+    else
+        throw Error("encryption");
+    return std::make_unique<ZipAesSink>(output, password, strength, control);
 }
 std::unique_ptr<Sink> seven_encrypt_sink(Sink &output, const std::string &password,
                                          Bytes &properties, const Control &control) {

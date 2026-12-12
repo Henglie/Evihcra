@@ -182,7 +182,8 @@ def main():
         # Cross several I/O/AES buffers, including a non-block-aligned tail.
         encrypted_payload = samples[2] * 33 + b"partial-tail"
         source.write_bytes(encrypted_payload)
-        for fmt, codec, encryption in [("zip", "deflate", "aes256"), ("zip", "deflate", "zipcrypto"),
+        for fmt, codec, encryption in [("zip", "deflate", "aes128"), ("zip", "deflate", "aes192"),
+                                       ("zip", "deflate", "aes256"), ("zip", "deflate", "zipcrypto"),
                                        ("7z", "deflate", "aes256"), ("7z", "lzma2", "aes256"), ("7z", "lzma2", "none")]:
             dest = root / f"encrypted-{fmt}-{codec}-{encryption}.{fmt}"
             password = ("test-pass-2026" if fmt == "zip" else "测试-pass-2026") if encryption != "none" else None

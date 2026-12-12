@@ -548,8 +548,13 @@ struct Job {
             [_codec selectItemAtIndex:[format hasSuffix:@"xz"] ? 1 : 0];
         [_encryption removeAllItems];
         addOption(_encryption, [self tr:"none"], @"none");
-        if (zip || seven)
+        if (zip) {
+            addOption(_encryption, @"AES-128", @"aes128");
+            addOption(_encryption, @"AES-192", @"aes192");
             addOption(_encryption, @"AES-256", @"aes256");
+        } else if (seven) {
+            addOption(_encryption, @"AES-256", @"aes256");
+        }
         if (zip)
             addOption(_encryption, [self tr:"zipcrypto_short"], @"zipcrypto");
         NSInteger retained = previousEncryption

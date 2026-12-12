@@ -55,7 +55,7 @@ std::string text(const std::string &key, const std::string &language) {
                "  --codec deflate|lzma2|bzip2|bloatli\n"
                "  Bloatli (.br / .tar.br): -q, --quality 0..11 (default 11)\n"
                "  decompress FILE.br [-o FILE] | test FILE.br\n"
-               "  --encryption none|aes256|zipcrypto\n"
+               "  --encryption none|aes128|aes192|aes256|zipcrypto\n"
                "  --encrypt-header (7z AES-256 only; hides member names)\n"
                "  --mtime source|now|fixed|YYYY-MM-DD[ HH:MM[:SS]]\n"
                "  --ask-password | --password-stdin\n"
@@ -118,6 +118,9 @@ std::string text(const std::string &key, const std::string &language) {
           "Invalid modification time; use YYYY-MM-DD HH:MM:SS (1980–2099)."}},
         {"preview_short", {"预估体积", "Preview size"}},
         {"zipcrypto_short", {"ZipCrypto（弱保护）", "ZipCrypto (weak)"}},
+        {"zipcrypto_warning",
+         {"ZipCrypto 是旧式弱加密，仅建议用于兼容旧软件；请优先使用 AES-128/192/256。",
+          "ZipCrypto is a legacy weak encryption; use it only for compatibility with old software. Prefer AES-128/192/256."}},
         {"estimate", {"体积预估", "Size estimate"}},
         {"result", {"生成结果", "Archive result"}},
         {"original_short", {"原始大小", "Original size"}},
@@ -300,7 +303,7 @@ std::string text(const std::string &key, const std::string &language) {
           "zip|7z|gzip|zlib|xz|br|tar.gz|tar.xz|tar.zlib|tar.br\n  --target 300       产物/原始字节 × 100\n  "
           "--tolerance 0.1    允许误差（百分点）；超出则拒绝\n  --maximize        "
           "当前编码模板内最大化\n  --pure            最少非空块\n  --codec deflate|lzma2  "
-          "（7z 可选）\n  --encryption none|aes256|zipcrypto\n  --ask-password 或 "
+          "（7z 可选）\n  --encryption none|aes128|aes192|aes256|zipcrypto\n  --ask-password 或 "
           "--password-stdin\n  --max-blocks N --max-input-mib N --max-output-mib N\n  "
           "（均为可选；默认 0 表示不限制，流式读写，大 ZIP 自动用 ZIP64）\n  "
           "--json --lang zh|en\n  formats / --version / "
@@ -310,7 +313,7 @@ std::string text(const std::string &key, const std::string &language) {
           "100\n  --tolerance 0.1    maximum error in percentage points\n  --maximize        "
           "maximize within this encoder template\n  --pure            minimum number of "
           "nonempty blocks\n  --codec deflate|lzma2  (7z only)\n  --encryption "
-          "none|aes256|zipcrypto\n  --ask-password or --password-stdin\n  --max-blocks N "
+          "none|aes128|aes192|aes256|zipcrypto\n  --ask-password or --password-stdin\n  --max-blocks N "
           "--max-input-mib N --max-output-mib N\n  (optional; default 0 = unlimited; streaming I/O "
           "and automatic ZIP64)\n  --json --lang zh|en\n  formats / --version / "
           "--help\nDestination must not exist. Approximates the target; use --tolerance for strict "

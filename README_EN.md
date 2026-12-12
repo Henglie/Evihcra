@@ -24,7 +24,7 @@
 - Lets the current encoder template be as inefficient as it can with **Maximize**: DEFLATE writes one block per byte, each with the widest dynamic header RFC 1951 allows, for about **28950%** as a raw stream (or **31000%** with concatenated GZIP members); XZ writes one 4-filter SHA-256 standalone Stream per byte, about **11200%**; 7z LZMA2 writes one LZMA-coded chunk per byte, about **1200%**; Bloatli level 11 reaches up to **96250%**; and BZip2 reaches **522300%** with 6 domino-chain tables (see [Compression-ratio bounds proof](docs/BOUNDS_PROOF_EN.md)).
 - Streams data and encryption with no default input, output, member-count or block-count cap; uses ZIP64 automatically when needed.
 - Writes ZIP, 7z, gzip, zlib, XZ and TAR combinations for folders.
-- Offers ZIP AES-256, legacy ZipCrypto and 7z AES-256 password protection.
+- Offers ZIP AES-128/192/256, legacy ZipCrypto and 7z AES-256 password protection.
 - Provides a native Win32 + GDI+ interface with eight languages, light/dark themes, an accent color, drag-and-drop and cancellation.
 - Exposes planning, creation, JSON output and strict ratio or byte-size tolerance through a CLI for scripts and AI tools.
 
@@ -59,7 +59,7 @@ Not every percentage is exactly representable: code lengths and nonempty block c
 
 | Format | Input | Codec | Password protection |
 |---|---|---|---|
-| ZIP | Multiple files, folders and empty entries | DEFLATE | AES-256 AE-2 / ZipCrypto |
+| ZIP | Multiple files, folders and empty entries | DEFLATE | AES-128/192/256 AE-2 / ZipCrypto |
 | 7z | Multiple files, folders and empty entries | DEFLATE / LZMA2 | 7z AES-256 |
 | gzip / zlib | One file | DEFLATE | None |
 | XZ | One file | LZMA2 | None |

@@ -227,8 +227,8 @@ int run(const std::vector<std::string> &args) {
         if (args[1] == "formats") {
             std::cout << "{\"create\":[\"zip\",\"7z\",\"gzip\",\"zlib\",\"xz\",\"bz2\",\"tar.gz\","
                          "\"tar.xz\",\"tar.zlib\",\"tar.bz2\",\"br\",\"tar.br\"],"
-                         "\"repack\":[\"docx\",\"xlsx\",\"pptx\"],\"encryption\":{\"zip\":[\"aes256\","
-                         "\"zipcrypto\"],\"7z\":[\"aes256\"]},\"zip64\":true,"
+                         "\"repack\":[\"docx\",\"xlsx\",\"pptx\"],\"encryption\":{\"zip\":[\"aes128\","
+                         "\"aes192\",\"aes256\",\"zipcrypto\"],\"7z\":[\"aes256\"]},\"zip64\":true,"
                          "\"header_encryption\":[\"7z\"],\"bloatli\":{"
                          "\"quality_min\":0,\"quality_max\":11,\"quality_default\":11,"
                          "\"decode\":[\"br\",\"tar.br\"]},\"research\":[\"rar\"]}\n";
@@ -384,6 +384,8 @@ int run(const std::vector<std::string> &args) {
         Control ctl{&cancelled, {}};
         auto result = command == "plan" ? plan_archive(o, ctl) : create_archive(o, ctl);
         std::fill(o.password.begin(), o.password.end(), '\0');
+        if (!json && o.encryption == "zipcrypto")
+            std::cerr << text("zipcrypto_warning", lang) << '\n';
         if (json)
             std::cout << plan_json(result, o, command == "create") << '\n';
         else {
