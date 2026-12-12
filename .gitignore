@@ -83,6 +83,7 @@
 !/tools/build-android.ps1
 !/tools/build.ps1
 !/tools/capture_screenshots.py
+!/tools/corpus_gen.py
 !/tools/distribution.py
 !/tools/generate_icon.py
 !/tools/package_macos.py
