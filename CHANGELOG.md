@@ -7,6 +7,12 @@
 - 7z 支持加密文件名（Issue #28）：新增 `--encrypt-header`（仅 7z + AES-256，默认关闭，现有输出不变），把序列化头部用独立 salt/IV 的 AES-256-CBC 加密后写入数据流之后，再以 51 字节明文 EncodedHeader 存根（单 AES coder `{6,F1,7,1}`、CodersUnPackSize = 真实头部长度、CRC32 覆盖明文头部）指向它；无密码时成员名不可见，7-Zip 16.02 与 py7zr 1.1.4 双解码验证通过。长度增量闭式可算：`(align16(H) − H) + 51 + varint(pack_pos) + varint(pack_size) + varint(H)`，`--json` 新增 `header_encryption` 字段，`formats` 能力 JSON 声明 `header_encryption: ["7z"]`；Windows / macOS / Android 界面新增「加密文件名」复选框（仅 7z + AES-256 可见），九语言 README 与预算文档同步。
 - 测试：interop 增加头部加密的 7-Zip 独立列举/解压与错误密码拒绝用例；bounds_proof 新增第 9 块头部加密存根逐字段断言（存根布局、pack 位置、对齐长度、长度增量与成员名不泄漏）；doc_constants 同步加密头部常量锚点。
 
+### 修复
+
+- 修复 `--encrypt-header` 在数据区长度跨过 varint 宽度边界（约 128 / 16384 字节）时 `size_of()` 多预测 1 字节、生成报 `Internal size check failed` 的问题：存根 pack_pos 统一以 byte 32 为原点（与写入端 `header_start - 32` 一致），interop 增加 80–16384 字节边界扫描回归。
+- 修复 Windows 界面新增「加密文件名」复选框时控件 ID 挤占 Preview/Create/Cancel 等稳定 ID（GUI 冒烟测试硬编码 ID）、以及勾选后旧预览未清除的问题。
+- 九语言 README 中「文件名仍可见」统一改为「默认可见」，并指向 `--encrypt-header`。
+
 ## 0.1.4
 
 ### 新增

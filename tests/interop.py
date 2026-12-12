@@ -221,6 +221,50 @@ def main():
             assert wrong.returncode != 0, "wrong password accepted for an encrypted header"
             cases.append({"case": f"7z/{codec}/header-encryption",
                           "archive_bytes": dest.stat().st_size})
+
+        # Regression for the pack_pos basis: the stub's pack position is relative
+        # to byte 32, so size_of() must feed the data-region length (streams), not
+        # 32+streams. At a varint-width crossing (data region near 128 / 16384) the
+        # wrong basis overpredicts the stub by one byte and create fails with
+        # "Internal size check failed" while plan preview still succeeds.
+        def seven_uint_width(n):
+            for i in range(8):
+                if n < (1 << (7 + 7 * i)):
+                    return 1 + i
+            return 9
+
+        boundary_hits = []
+        for size in (80, 100, 127, 128, 16350, 16383, 16384):
+            member = root / f"boundary-{size}.bin"
+            rng = random.Random(0x2800 + size)
+            member.write_bytes(bytes(rng.randrange(256) for _ in range(size)))
+            dest = root / f"boundary-{size}.7z"
+            options = ["--format", "7z", "--codec", "lzma2", "--encryption", "aes256",
+                       "--encrypt-header", "--target", "1", "--mtime", "fixed"]
+            preview = cli("plan", [member], root / f"boundary-plan-{size}.7z", *options,
+                          password="boundary-pass")
+            result = cli("create", [member], dest, *options, password="boundary-pass")
+            assert dest.stat().st_size == result["archive_bytes"] == preview["archive_bytes"], size
+            raw = dest.read_bytes()
+            next_offset = struct.unpack_from("<Q", raw, 12)[0]
+            stub_at = 32 + next_offset
+            assert raw[stub_at] == 0x17 and raw[stub_at + 1] == 0x06
+            pos = stub_at + 2
+            pack_pos, shift = 0, 0
+            while True:
+                byte = raw[pos]
+                pos += 1
+                pack_pos |= (byte & 0x7F) << shift
+                if not byte & 0x80:
+                    break
+                shift += 7
+            if seven_uint_width(pack_pos) != seven_uint_width(pack_pos + 32):
+                boundary_hits.append({"size": size, "pack_pos": pack_pos,
+                                      "width": seven_uint_width(pack_pos)})
+            cases.append({"case": f"7z/header-boundary/{size}",
+                          "archive_bytes": dest.stat().st_size})
+        assert boundary_hits, "boundary sweep did not cross a pack_pos varint-width edge"
+
         cli("create", [header_member], root / "header-rejected.zip", "--format", "zip",
             "--encryption", "aes256", "--encrypt-header", password="header-pass-2026",
             error="header_encryption")

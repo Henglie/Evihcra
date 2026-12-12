@@ -50,7 +50,6 @@ enum Id {
     Maximum,
     Encryption,
     Password,
-    HeaderEncryption,
     Preview,
     Create,
     Cancel,
@@ -67,6 +66,9 @@ enum Id {
     TimeMode,
     CustomTime,
     TargetUnit,
+    // Appended after the stable control IDs used by tests/gui_smoke.py so that
+    // inserting a new control never shifts Preview/Create/Cancel/... values.
+    HeaderEncryption,
     Side = 150,
     Group,
     ResultGroup,
@@ -1263,6 +1265,10 @@ void command(int id) {
         start(true);
         break;
     case Maximum:
+        invalidate_result();
+        refresh_enabled();
+        break;
+    case HeaderEncryption:
         invalidate_result();
         refresh_enabled();
         break;

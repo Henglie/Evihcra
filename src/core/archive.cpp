@@ -903,8 +903,11 @@ std::uint64_t size_of(const Plan &p, const Options &o) {
         const auto header_size = seven_header(p, o).size();
         const auto base = add64(32, streams);
         // Header encryption replaces the plaintext header with CBC-padded ciphertext
-        // plus the plaintext stub that describes it.
-        return o.encrypt_header ? add64(base, seven_encrypted_header_size(base, header_size))
+        // plus the plaintext stub that describes it. The stub's pack_pos is relative
+        // to byte 32 (the signature header), matching make_seven()'s header_start-32;
+        // passing base here would add 32 to the varint and mispredict its width at
+        // the 128 / 16384 boundaries.
+        return o.encrypt_header ? add64(base, seven_encrypted_header_size(streams, header_size))
                                 : add64(base, header_size);
     }
     if (is_brotli(o))

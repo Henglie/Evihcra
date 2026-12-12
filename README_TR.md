@@ -68,7 +68,7 @@ Kod uzunlukları ve dolu veri bloğu sayıları ayrık olduğundan her yüzdeye 
 
 - Unicode dosya adları desteklenir. gzip / zlib / XZ için klasör girdisinde ilgili TAR birleşimini seçin.
 - Uyumluluk için ZIP parolaları şu an yazdırılabilir ASCII ile sınırlıdır. **Türkçe karakterler dâhil Unicode parolalar için 7z AES-256 kullanın**. 7z AES-256 ile `--encrypt-header` dosya adlarını da şifreler (varsayılan olarak kapalı).
-- ZipCrypto eski ve zayıf bir korumadır. Mevcut 7z şifrelemesi veriyi korur, dosya adları görünür kalır. Yalnızca boş girdilerden oluşan 7z için veri şifrelemesi kullanılamaz.
+- ZipCrypto eski ve zayıf bir korumadır. 7z şifrelemesi varsayılan olarak yalnızca dosya verilerini korur; dosya adları varsayılan olarak görünür kalır (`--encrypt-header` ile gizlenebilir). Yalnızca boş girdilerden oluşan 7z için veri şifrelemesi kullanılamaz.
 - RAR, bağımsız ve açık kaynaklı uygulama araştırması aşamasındadır. Bu sürüm RAR oluşturmaz ve harici WinRAR çağırmaz.
 - Office modu XML, medya, ilişkiler ve tüm diğer parçaların özgün baytlarını korur. Oranın paydası girdi belgesinin dosya boyutudur. Word / Excel / PowerPoint 16.0 ile gerçek açma testleri geçti; WPS test edilmedi. Dijital imzalı veya ZIP düzeyinde şifreli belgeler kapsam dışındadır.
 
