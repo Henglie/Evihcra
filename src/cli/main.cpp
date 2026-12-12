@@ -228,7 +228,8 @@ int run(const std::vector<std::string> &args) {
             std::cout << "{\"create\":[\"zip\",\"7z\",\"gzip\",\"zlib\",\"xz\",\"bz2\",\"tar.gz\","
                          "\"tar.xz\",\"tar.zlib\",\"tar.bz2\",\"br\",\"tar.br\"],"
                          "\"repack\":[\"docx\",\"xlsx\",\"pptx\"],\"encryption\":{\"zip\":[\"aes256\","
-                         "\"zipcrypto\"],\"7z\":[\"aes256\"]},\"zip64\":true,\"bloatli\":{"
+                         "\"zipcrypto\"],\"7z\":[\"aes256\"]},\"zip64\":true,"
+                         "\"header_encryption\":[\"7z\"],\"bloatli\":{"
                          "\"quality_min\":0,\"quality_max\":11,\"quality_default\":11,"
                          "\"decode\":[\"br\",\"tar.br\"]},\"research\":[\"rar\"]}\n";
             return 0;
@@ -310,6 +311,8 @@ int run(const std::vector<std::string> &args) {
                 o.max_output = mebibytes(val());
             else if (a == "--encryption")
                 o.encryption = val();
+            else if (a == "--encrypt-header")
+                o.encrypt_header = true;
             else if (a == "--mtime" || a.rfind("--mtime=", 0) == 0) {
                 auto v = a.find('=') != std::string::npos ? a.substr(a.find('=') + 1) : val();
                 auto lower = v;

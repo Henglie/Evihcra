@@ -378,6 +378,8 @@ void validate(const Options &o) {
         throw Error("encryption");
     if (o.encryption != "none" && !(is_zip(o) || (is_seven(o) && o.encryption == "aes256")))
         throw Error("encryption");
+    if (o.encrypt_header && !(is_seven(o) && o.encryption == "aes256"))
+        throw Error("header_encryption");
     if (is_document(o) && o.encryption != "none")
         throw Error("document_encryption");
     if (o.encryption != "none" && o.password.empty())
@@ -638,6 +640,50 @@ Bytes seven_header(const Plan &p, const Options &o, const std::vector<std::uint3
     append(out, Bytes{0, 0});
     return out;
 }
+std::size_t seven_uint_size(std::uint64_t n) {
+    for (unsigned i = 0; i < 8; ++i)
+        if (n < (1ull << (7 + 7 * i)))
+            return 1 + i;
+    return 9;
+}
+// Encoded header (kEncodedHeader) used when the 7z header itself is encrypted.
+// 7-Zip normally compresses the header with LZMA before encrypting it; the
+// format also allows a single AES coder, which keeps this writer free of a
+// header compressor and is accepted by 7-Zip and py7zr alike. The encrypted
+// header is described by this plaintext stub, so StartHeader points here and
+// no member name is reachable without the password.
+Bytes seven_encoded_header(std::uint64_t pack_pos, std::uint64_t pack_size,
+                           std::uint64_t unpack_size, std::uint32_t crc,
+                           const Bytes &properties) {
+    Bytes out{0x17, 0x06}; // EncodedHeader, PackInfo
+    su(out, pack_pos);
+    su(out, 1); // one pack stream
+    out.push_back(0x09);
+    su(out, pack_size);
+    out.push_back(0x00); // end PackInfo
+    out.push_back(0x07); // UnpackInfo
+    out.push_back(0x0b); // kFolder
+    su(out, 1);
+    out.push_back(0x00); // not external
+    su(out, 1);          // one coder
+    append(out, coder({6, 0xf1, 7, 1}, properties));
+    out.push_back(0x0c); // kCodersUnPackSize
+    su(out, unpack_size);
+    out.push_back(0x0a); // kCRC
+    out.push_back(0x01); // all defined
+    le(out, crc, 4);
+    out.push_back(0x00); // end UnpackInfo
+    out.push_back(0x00); // end Header
+    return out;
+}
+// Bytes taken by the encrypted header: CBC padding plus the 51 fixed stub bytes
+// and the three variable-length integers (pack position, coded size, header size).
+std::uint64_t seven_encrypted_header_size(std::uint64_t pack_pos, std::uint64_t header_size) {
+    const auto pack_size = align64(header_size, 16);
+    return add64(add64(pack_size, 51),
+                 add64(add64(seven_uint_size(pack_pos), seven_uint_size(pack_size)),
+                       seven_uint_size(header_size)));
+}
 Bytes aes_extra(unsigned method) {
     Bytes out;
     le(out, 0x9901, 2);
@@ -850,11 +896,19 @@ std::uint64_t size_of(const Plan &p, const Options &o) {
     if (is_zip(o))
         return zip_layout(p, o).total;
     if (is_seven(o)) {
-        auto size = add64(32, seven_header(p, o).size());
+        std::uint64_t streams = 0;
         for (std::size_t i = 0; i < p.members.size(); ++i)
             if (p.members[i].size)
-                size = add64(size, crypt_size(p.streams[i].packed_size, o));
-        return size;
+                streams = add64(streams, crypt_size(p.streams[i].packed_size, o));
+        const auto header_size = seven_header(p, o).size();
+        const auto base = add64(32, streams);
+        // Header encryption replaces the plaintext header with CBC-padded ciphertext
+        // plus the plaintext stub that describes it. The stub's pack_pos is relative
+        // to byte 32 (the signature header), matching make_seven()'s header_start-32;
+        // passing base here would add 32 to the varint and mispredict its width at
+        // the 128 / 16384 boundaries.
+        return o.encrypt_header ? add64(base, seven_encrypted_header_size(streams, header_size))
+                                : add64(base, header_size);
     }
     if (is_brotli(o))
         return p.streams[0].packed_size;
@@ -1052,11 +1106,34 @@ void make_seven(AtomicOutput &output, const Plan &p, const Options &o, const Con
     }
     auto offset = output.position() - 32;
     auto header = seven_header(p, o, crcs, properties);
-    output.bytes(header);
+    std::uint64_t next_offset = offset, next_size = header.size();
+    std::uint32_t next_crc = crc32(header);
+    if (o.encrypt_header) {
+        // Encrypt the serialized header as one AES-CBC stream, then describe it
+        // with an encoded-header stub that carries its own salt and IV.
+        auto header_start = output.position();
+        Bytes header_properties;
+        {
+            auto encrypted = seven_encrypt_sink(output, o.password, header_properties, control);
+            encrypted->write(header.data(), header.size());
+            encrypted->finish();
+        }
+        const auto coded = output.position() - header_start;
+        if (coded != align64(header.size(), 16))
+            throw Error("internal");
+        auto encoded = seven_encoded_header(header_start - 32, coded, header.size(), next_crc,
+                                            header_properties);
+        next_offset = output.position() - 32;
+        output.bytes(encoded);
+        next_size = encoded.size();
+        next_crc = crc32(encoded);
+    } else {
+        output.bytes(header);
+    }
     Bytes start;
-    le(start, offset, 8);
-    le(start, header.size(), 8);
-    le(start, crc32(header), 4);
+    le(start, next_offset, 8);
+    le(start, next_size, 8);
+    le(start, next_crc, 4);
     Bytes prefix{'7', 'z', 0xbc, 0xaf, 0x27, 0x1c, 0, 4};
     le(prefix, crc32(start), 4);
     append(prefix, start);
@@ -1623,7 +1700,9 @@ std::string plan_json(const Plan &p, const Options &o, bool written) {
                 << ",\"full_mandatory_trees\":" << (e.bloatli_full_trees ? "true" : "false");
         out << '}';
     }
-    out << "]}";
+    out << "]";
+    out << ",\"header_encryption\":" << (o.encrypt_header ? "true" : "false");
+    out << "}";
     return out.str();
 }
 std::string current_local_time_string() {

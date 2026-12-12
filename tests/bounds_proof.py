@@ -324,6 +324,92 @@ def main():
             verify_empty_dirs,
         )
 
+        # 9. 7z header encryption: the plaintext header (H bytes) is replaced by
+        # align16(H) ciphertext plus a 51-byte stub carrying three variable-length
+        # integers (pack position, coded size, header size). Both files share the
+        # same member streams, so the size delta is fully closed-form.
+        seven_src = in_dir / "seven_floor.bin"
+        seven_src.write_bytes(bytes(range(256)) * 16)
+
+        def create_seven(header_encryption):
+            out_path = out_dir / ("seven-header-enc.7z" if header_encryption else "seven-plain.7z")
+            argv = [str(exe), "create", str(seven_src), "--format", "7z", "--codec", "lzma2",
+                    "--target", "1", "--mtime", "fixed", "--encryption", "aes256",
+                    "-o", str(out_path), "--json", "--password-stdin"]
+            if header_encryption:
+                argv.insert(-1, "--encrypt-header")
+            proc = subprocess.run(argv, input=b"header-pass\n", capture_output=True, timeout=120)
+            assert proc.returncode == 0, (header_encryption, proc.stderr.decode("utf-8", "replace"))
+            data = json.loads(proc.stdout)
+            blob = out_path.read_bytes()
+            assert data["archive_bytes"] == len(blob) == out_path.stat().st_size
+            assert data["header_encryption"] is header_encryption
+            return blob, data
+
+        def seven_uint(blob, at):
+            first = blob[at]
+            extra = 0
+            while extra < 8 and first & (0x80 >> extra):
+                extra += 1
+            head = 0 if extra == 8 else first & ((1 << (7 - extra)) - 1)
+            body = int.from_bytes(blob[at + 1:at + 1 + extra], "little")
+            return (head << (8 * extra)) | body, at + 1 + extra
+
+        def seven_uint_len(value):
+            for i in range(8):
+                if value < (1 << (7 + 7 * i)):
+                    return 1 + i
+            return 9
+
+        plain_blob, _ = create_seven(False)
+        enc_blob, _ = create_seven(True)
+        assert plain_blob[:6] == enc_blob[:6] == b"7z\xbc\xaf\x27\x1c"
+        plain_off = int.from_bytes(plain_blob[12:20], "little")
+        header_size = int.from_bytes(plain_blob[20:28], "little")
+        enc_off = int.from_bytes(enc_blob[12:20], "little")
+        enc_stub_size = int.from_bytes(enc_blob[20:28], "little")
+        header = plain_blob[32 + plain_off:32 + plain_off + header_size]
+        stub = enc_blob[32 + enc_off:32 + enc_off + enc_stub_size]
+        aligned = (header_size + 15) // 16 * 16
+        assert stub[0] == 0x17 and stub[1] == 0x06, "stub must start with EncodedHeader/PackInfo"
+        pack_pos, at = seven_uint(stub, 2)
+        # 7z pack positions are measured from byte 32, i.e. from the packed data start.
+        assert pack_pos == plain_off, "stub must point at the encrypted header"
+        assert enc_off == plain_off + aligned, "encrypted header must precede the stub"
+        streams, at = seven_uint(stub, at)
+        assert streams == 1 and stub[at] == 0x09, "one pack stream expected"
+        pack_size, at = seven_uint(stub, at + 1)
+        assert pack_size == aligned, (pack_size, aligned)
+        assert stub[at:at + 6] == b"\x00\x07\x0b\x01\x00\x01", "UnpackInfo/Folder must follow PackInfo"
+        assert stub[at + 6] == 0x24 and stub[at + 7:at + 11] == b"\x06\xf1\x07\x01", (
+            "single AES-256 coder expected")
+        props_size = stub[at + 11]
+        assert props_size == 26 and stub[at + 12:at + 14] == b"\x53\x8f", "AES properties expected"
+        # CodersUnPackSize carries the true header length (not the padded length).
+        assert stub[at + 38] == 0x0c, "CodersUnPackSize expected after the coder properties"
+        unpack_size, tail = seven_uint(stub, at + 39)
+        assert unpack_size == header_size, (unpack_size, header_size)
+        assert stub[tail:tail + 2] == b"\x0a\x01", "SubStreamsInfo expected after UnpackInfo"
+        assert tail + 8 == len(stub), "stub must end with the header CRC and two terminators"
+        assert int.from_bytes(stub[tail + 2:tail + 6], "little") != 0, "header CRC must be recorded"
+        # The member name lives only in the header, so it must not survive encryption.
+        assert seven_src.name.encode("utf-16-le") in plain_blob
+        assert seven_src.name.encode("utf-16-le") not in enc_blob, (
+            "header encryption leaked the member name")
+        assert enc_blob[32 + plain_off:32 + plain_off + header_size] != header
+        assert enc_stub_size == 51 + sum(seven_uint_len(v)
+                                         for v in (pack_pos, pack_size, header_size))
+        delta = (aligned - header_size) + enc_stub_size
+        assert len(enc_blob) - len(plain_blob) == delta, (
+            len(enc_blob) - len(plain_blob), delta)
+        rows.append(dict(
+            case="seven_header_encryption_delta",
+            source_bytes=len(seven_src.read_bytes()),
+            archive_bytes=len(enc_blob),
+            expected_bytes=len(plain_blob) + delta,
+            ratio_percent=round(len(enc_blob) / len(seven_src.read_bytes()) * 100.0, 6),
+        ))
+
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps({"verified": True, "cases": rows}, indent=2) + "\n", encoding="utf-8")

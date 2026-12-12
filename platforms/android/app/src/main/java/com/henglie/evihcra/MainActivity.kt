@@ -58,6 +58,7 @@ class WorkModel(application: Application) : AndroidViewModel(application) {
     var codec by mutableStateOf("deflate")
     var level by mutableStateOf(11)
     var encryption by mutableStateOf("none")
+    var encryptHeader by mutableStateOf(false)
     var target by mutableStateOf("300")
     var targetUnit by mutableStateOf("%")
     private var savedRatio = "300"
@@ -97,6 +98,7 @@ class WorkModel(application: Application) : AndroidViewModel(application) {
         }
         format = next
         encryption = "none"
+        encryptHeader = false
         password = ""
         result = null
     }
@@ -202,7 +204,8 @@ class WorkModel(application: Application) : AndroidViewModel(application) {
                         format, if (format == "7z") codec else if (bloatli()) "bloatli" else "deflate",
                         encryption, password, ratio, maximum, write, language, level,
                         if (hasMtime()) mtimeMode else "source",
-                        if (hasMtime() && mtimeMode == "custom") customMtime else "", targetBytes)
+                        if (hasMtime() && mtimeMode == "custom") customMtime else "", targetBytes,
+                        encryptHeader && format == "7z" && encryption == "aes256")
                 }
                 val json = JSONObject(response)
                 result = json
@@ -312,10 +315,18 @@ class MainActivity : ComponentActivity() {
                     Text(vm.t(if (vm.usingSize()) "size_brief" else "ratio_brief"))
                     if (vm.format in listOf("zip", "7z")) Choice(vm.t("encryption_label"), vm.encryption,
                         (if (vm.format == "zip") listOf("none", "aes256", "zipcrypto") else listOf("none", "aes256"))
-                            .map { it to if (it == "none") vm.t("none") else it }, !vm.busy) { vm.encryption = it; vm.password = "" }
+                            .map { it to if (it == "none") vm.t("none") else it }, !vm.busy) {
+                            vm.encryption = it
+                            vm.password = ""
+                            if (it != "aes256") vm.encryptHeader = false
+                        }
                     if (vm.encryption != "none") OutlinedTextField(vm.password, { vm.password = it },
                         label = { Text(vm.t("password_label")) }, visualTransformation = PasswordVisualTransformation(),
                         singleLine = true, enabled = !vm.busy, modifier = Modifier.fillMaxWidth())
+                    if (vm.format == "7z" && vm.encryption == "aes256") {
+                        Row { Checkbox(vm.encryptHeader, { vm.encryptHeader = it; vm.result = null }, enabled = !vm.busy)
+                            Text(vm.t("encrypt_header_short")) }
+                    }
                     if (vm.hasMtime()) {
                         Choice(vm.t("mtime_short"), vm.mtimeMode,
                             listOf("source" to vm.t("mtime_source"), "now" to vm.t("mtime_now"),
