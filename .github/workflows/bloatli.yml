@@ -30,6 +30,7 @@ jobs:
 
       - name: Install pinned Google Brotli (Windows)
         if: runner.os == 'Windows'
+        id: brotli
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -50,12 +51,15 @@ jobs:
           $exe = Join-Path $dir 'brotli.exe'
           if (-not (Test-Path $exe)) { throw "brotli.exe missing after extraction: $dir" }
           & $exe --version
-          # Prepend for this step and every later step (GITHUB_PATH), so the
-          # pinned binary wins over any preinstalled brotli on the runner image.
+          # Prepend for later steps too, though the cross-check invokes the pinned
+          # binary by absolute path (Git Bash's own PATH reordering can shadow it).
           $env:PATH = "$dir;$env:PATH"
           $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding ascii
           $resolved = (Get-Command brotli).Source
           if ($resolved -ne $exe) { throw "PATH resolution picked $resolved instead of pinned $exe" }
+          # Forward-slash form is usable from both pwsh and the bash cross-check.
+          $exeUnix = $exe -replace '\\', '/'
+          "brotli=$exeUnix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           Write-Host "Using pinned Google Brotli $version at $exe"
 
       - name: Prepare Python environment (python-docx for regression_011)
@@ -126,15 +130,17 @@ jobs:
           set -euo pipefail
           if [ "${{ runner.os }}" = "Windows" ]; then
             EXE="build/bloatli/evihcra-cli.exe"
-            BROTLI="$(command -v brotli || true)"
-            if [ -z "$BROTLI" ]; then echo "brotli CLI not found on PATH after pinned install step" >&2; exit 1; fi
-            # Prove the cross-check runs against the pinned Google static build,
-            # not a brotli preinstalled on the runner image.
-            case "$BROTLI" in
-              *brotli-1.2.1*) ;;
-              *) echo "PATH resolved preinstalled brotli instead of pinned 1.2.1: $BROTLI" >&2; exit 1;;
-            esac
-            "$BROTLI" --version
+            # Invoke the pinned Google static binary by absolute path. The runner
+            # image ships a preinstalled brotli (/ucrt64/bin) and Git Bash reorders
+            # PATH, so command -v cannot be trusted to select the pinned build.
+            BROTLI="${{ steps.brotli.outputs.brotli }}"
+            if [ -z "$BROTLI" ] || [ ! -f "$BROTLI" ]; then
+              echo "pinned brotli binary missing: '$BROTLI'" >&2; exit 1
+            fi
+            "$BROTLI" --version | grep -q '^brotli 1\.2\.1'
+            if command -v brotli >/dev/null 2>&1; then
+              echo "image preinstalled brotli: $(command -v brotli); cross-check uses pinned $BROTLI"
+            fi
             "${{ steps.py.outputs.path }}" tests/bloatli.py --exe "$EXE" --brotli "$BROTLI" --report evidence/bloatli.json
             "${{ steps.py.outputs.path }}" -c "import json; d=json.load(open('evidence/bloatli.json',encoding='utf-8')); assert d.get('independent_google') is True, 'Google Brotli cross-check missing'"
           else
