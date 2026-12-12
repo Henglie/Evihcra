@@ -115,6 +115,7 @@ def main():
             assert not win32gui.GetWindowLong(window, win32con.GWL_STYLE) & win32con.WS_VSCROLL
             assert not win32gui.IsWindowVisible(control(108)), "ZIP should not show the 7z codec selector"
             assert not win32gui.IsWindowVisible(control(112)), "Unencrypted mode should not show a password field"
+            assert not win32gui.IsWindowVisible(control(129)), "ZIP should not show 7z header encryption"
             assert not win32gui.IsWindowVisible(control(127)), "Default time mode should not show custom timestamp input"
             dest = root / "gui-result.zip"
             win32gui.SendMessage(control(105), win32con.WM_SETTEXT, 0, str(dest))
@@ -197,12 +198,32 @@ def main():
             select(111, 1)
             assert win32gui.IsWindowVisible(control(108))
             assert win32gui.IsWindowVisible(control(112))
+            assert win32gui.IsWindowVisible(control(129))
+            assert win32gui.SendMessage(control(129), win32con.BM_GETCHECK, 0, 0) == win32con.BST_UNCHECKED
             panel_rect = win32gui.GetWindowRect(control(150))
-            for identifier in (107, 108, 109, 128, 110, 111, 112, 126, 113, 114, 116):
+            for identifier in (107, 108, 109, 128, 110, 111, 112, 129, 126, 113, 114, 116):
                 rect = win32gui.GetWindowRect(control(identifier))
                 assert panel_rect[1] <= rect[1] < rect[3] <= panel_rect[3], (identifier, rect, panel_rect)
             screenshot("gui-en-dark-encrypted.png")
+            sealed = root / "gui-encrypted-header.7z"
+            win32gui.SendMessage(control(105), win32con.WM_SETTEXT, 0, str(sealed))
+            win32gui.SendMessage(control(112), win32con.WM_SETTEXT, 0, "gui-test-password")
+            empty_estimate = win32gui.GetWindowText(control(154))
+            click(113)
+            wait_until(lambda: win32gui.GetWindowText(control(154)) != empty_estimate)
+            click(129)
+            assert win32gui.SendMessage(control(129), win32con.BM_GETCHECK, 0, 0) == win32con.BST_CHECKED
+            assert win32gui.GetWindowText(control(154)) == empty_estimate
+            click(114)
+            wait_until(lambda: win32gui.IsWindowEnabled(control(114)))
+            assert sealed.exists(), win32gui.GetWindowText(control(121))
+            seven = "C:/Program Files/7-Zip/7z.exe"
+            listing = subprocess.run([seven, "l", str(sealed)], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+            assert listing.returncode != 0
+            opened = subprocess.run([seven, "x", "-pgui-test-password", "-so", str(sealed)], capture_output=True, timeout=20)
+            assert opened.returncode == 0 and opened.stdout == original, opened.stderr
             select(111, 0)
+            assert not win32gui.IsWindowVisible(control(129))
             select(107, 0)
             # Opening the actual native settings menu must not block or crash the app.
             win32gui.PostMessage(window, win32con.WM_COMMAND, 123, 0)
@@ -352,6 +373,7 @@ def main():
         report = {"status": "PASS", "exe_sha256": hashlib.sha256(args.exe.read_bytes()).hexdigest(), "checks": ["native report list", "compact window without page scrolling", "actual GUI preview", "actual GUI creation + independent ZIP decode", "zh/en via settings commands", "light/dark", "conditional codec/password controls", "encrypted controls fit default window", "actual settings popup + submenu structure", "native combo key selection", "encrypted preview to create + independent 7-Zip test", "Tab focus traversal", "worker cancellation", "recovery after cancellation", "short-window panel scrolling", "empty-input action state", "clean exit"], "limits": "Automated GUI smoke only; manual menu mouse selection, DPI, accessibility and visual acceptance remain open."}
         report["checks"].append("Office and compound suffix replacement / repeated selection")
         report["checks"].append("Target size preview and exact ZIP size with independent decode")
+        report["checks"].append("7z header encryption clears preview, requires a password to list, and round-trips in 7-Zip")
         report["suffix_changes"] = suffix_changes
         (args.evidence / "gui-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(json.dumps(report))

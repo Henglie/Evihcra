@@ -233,8 +233,8 @@ def main():
                     return 1 + i
             return 9
 
-        boundary_hits = []
-        for size in (80, 100, 127, 128, 16350, 16383, 16384):
+        boundary_hits = set()
+        for size in (80, 100, 127, 128, 16350, 16367, 16383, 16384):
             member = root / f"boundary-{size}.bin"
             rng = random.Random(0x2800 + size)
             member.write_bytes(bytes(rng.randrange(256) for _ in range(size)))
@@ -249,21 +249,22 @@ def main():
             next_offset = struct.unpack_from("<Q", raw, 12)[0]
             stub_at = 32 + next_offset
             assert raw[stub_at] == 0x17 and raw[stub_at + 1] == 0x06
-            pos = stub_at + 2
-            pack_pos, shift = 0, 0
-            while True:
-                byte = raw[pos]
-                pos += 1
-                pack_pos |= (byte & 0x7F) << shift
-                if not byte & 0x80:
-                    break
-                shift += 7
-            if seven_uint_width(pack_pos) != seven_uint_width(pack_pos + 32):
-                boundary_hits.append({"size": size, "pack_pos": pack_pos,
-                                      "width": seven_uint_width(pack_pos)})
+            # 7z encodes the count of little-endian tail bytes in the leading
+            # one bits of the first byte; this is not a LEB128 integer.
+            first = raw[stub_at + 2]
+            extra = 0
+            while extra < 8 and first & (0x80 >> extra):
+                extra += 1
+            head = first & (0x7F >> extra)
+            tail = int.from_bytes(raw[stub_at + 3:stub_at + 3 + extra], "little")
+            pack_pos = (head << (extra * 8)) | tail
+            actual_width = seven_uint_width(pack_pos)
+            assert actual_width == 1 + extra
+            if actual_width != seven_uint_width(pack_pos + 32):
+                boundary_hits.add(actual_width)
             cases.append({"case": f"7z/header-boundary/{size}",
                           "archive_bytes": dest.stat().st_size})
-        assert boundary_hits, "boundary sweep did not cross a pack_pos varint-width edge"
+        assert boundary_hits == {1, 2}, "boundary sweep must cover the 128 and 16384 pack_pos edges"
 
         cli("create", [header_member], root / "header-rejected.zip", "--format", "zip",
             "--encryption", "aes256", "--encrypt-header", password="header-pass-2026",

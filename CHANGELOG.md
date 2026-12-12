@@ -11,6 +11,7 @@
 
 - 修复 `--encrypt-header` 在数据区长度跨过 varint 宽度边界（约 128 / 16384 字节）时 `size_of()` 多预测 1 字节、生成报 `Internal size check failed` 的问题：存根 pack_pos 统一以 byte 32 为原点（与写入端 `header_start - 32` 一致），interop 增加 80–16384 字节边界扫描回归。
 - 修复 Windows 界面新增「加密文件名」复选框时控件 ID 挤占 Preview/Create/Cancel 等稳定 ID（GUI 冒烟测试硬编码 ID）、以及勾选后旧预览未清除的问题。
+- 调整 Windows 默认窗口高度，避免启用 7z AES-256 时遮住「打开目录」按钮；GUI 冒烟测试覆盖勾选后清空预览及独立解压。
 - 九语言 README 中「文件名仍可见」统一改为「默认可见」，并指向 `--encrypt-header`。
 
 ## 0.1.4

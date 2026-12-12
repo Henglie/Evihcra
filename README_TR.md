@@ -151,6 +151,8 @@ Bu biraz tuhaf deney hoşunuza gittiyse Hakkında penceresindeki destek düğmes
 
 ## 📝 Değişiklikler
 
+- **Henüz yayımlanmadı**: 7z AES-256 dosya adlarını da şifreleyebilir (varsayılan olarak kapalı; komut satırında `--encrypt-header` kullanılır). [PR #35](https://github.com/Henglie/Evihcra/pull/35) için [@siquxhe](https://github.com/siquxhe) hesabına teşekkürler.
+
 ### 0.1.4
 
 - **Yeni**: Karışık genişlikli normal DEFLATE blokları ile 15-bit fat block planlama ve kodlama (Issue #20); sıkıştırma oranı alt/üst sınırlarının matematiksel kanıtı ve doğrulama betiği (@0jiyejia0’ya teşekkürler); bit akışı ve kapsayıcı bütçesi hızlı başvuru tablosu ile sabit tutarlılık testi (@siquxhe’ye teşekkürler); Geleneksel Çince README (@0w0d’ye teşekkürler).

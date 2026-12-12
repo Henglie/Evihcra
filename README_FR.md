@@ -151,6 +151,8 @@ Si cette expérience un peu absurde vous plaît, le bouton de soutien dans la fe
 
 ## 📝 Nouveautés
 
+- **À paraître** : 7z avec AES-256 peut aussi chiffrer les noms de fichiers (désactivé par défaut ; option `--encrypt-header` en ligne de commande). Merci à [@siquxhe](https://github.com/siquxhe) pour la [PR nº 35](https://github.com/Henglie/Evihcra/pull/35).
+
 ### 0.1.4
 
 - **Ajouts** : blocs DEFLATE ordinaires à largeurs mixtes avec planification et encodage de blocs fat 15 bits (issue nº 20) ; preuve mathématique des bornes de taux de compression et script de vérification (merci à @0jiyejia0) ; aide-mémoire des budgets de flux binaire et de conteneur avec test de cohérence des constantes (merci à @siquxhe) ; README en chinois traditionnel (merci à @0w0d).

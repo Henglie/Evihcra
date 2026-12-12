@@ -195,6 +195,8 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 檔�
 
 ## 📝 更新紀錄
 
+- **開發版更新**：7z AES-256 支援一併加密檔名（預設關閉）；CLI 使用 `--encrypt-header`。感謝 [@siquxhe](https://github.com/siquxhe) 貢獻 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
+
 ### 0.1.4
 
 - **新增**：支援 DEFLATE 混合寬度普通區塊與 15-bit fat block 規劃及編碼（Issue #20）；新增壓縮率上下限數學證明與驗證腳本（感謝 @0jiyejia0）；新增位元流與容器預算速查表及常數一致性測試（感謝 @siquxhe）；新增繁體中文 README（感謝 @0w0d）。

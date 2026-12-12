@@ -1585,7 +1585,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     UINT dpi = GetDpiForSystem();
     constexpr DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
-    RECT frame{0, 0, MulDiv(860, dpi, 96), MulDiv(564, dpi, 96)};
+    RECT frame{0, 0, MulDiv(860, dpi, 96), MulDiv(590, dpi, 96)};
     AdjustWindowRectExForDpi(&frame, style, FALSE, WS_EX_CONTROLPARENT, dpi);
     int width = std::min(frame.right - frame.left, work.right - work.left),
         height = std::min(frame.bottom - frame.top, work.bottom - work.top);

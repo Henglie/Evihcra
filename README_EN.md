@@ -171,6 +171,8 @@ The complete package includes [`实验文件/`](实验文件/) (experiment files
 
 ## 📝 Changes
 
+- **Unreleased**: 7z AES-256 can also encrypt file names (off by default; use `--encrypt-header` in the CLI). Thanks to [@siquxhe](https://github.com/siquxhe) for [PR #35](https://github.com/Henglie/Evihcra/pull/35).
+
 ### 0.1.4
 
 - **Added**: DEFLATE mixed-width regular blocks with 15-bit fat block planning and encoding (issue #20); compression-ratio bounds proof and verification script (thanks to @0jiyejia0); bitstream and container budget reference with a constant-consistency test (thanks to @siquxhe); Traditional Chinese README (thanks to @0w0d).

@@ -151,6 +151,8 @@ ZIP32 のサイズ、オフセット、項目数の範囲を超えると ZIP64 �
 
 ## 📝 更新内容
 
+- **未リリース**：7z の AES-256 でファイル名も暗号化できます（既定では無効。CLI では `--encrypt-header` を使用）。[PR #35](https://github.com/Henglie/Evihcra/pull/35) を寄せてくれた [@siquxhe](https://github.com/siquxhe) に感謝します。
+
 ### 0.1.4
 
 - **追加**：DEFLATE の混在幅通常ブロックと 15-bit fat block の計画・符号化（Issue #20）。圧縮率上下限の数学証明と検証スクリプト（@0jiyejia0 に感謝）。ビットストリーム／コンテナ予算の早見表と定数整合テスト（@siquxhe に感謝）。繁体字中国語 README（@0w0d に感謝）。

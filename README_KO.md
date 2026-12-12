@@ -151,6 +151,8 @@ ZIP32의 크기, 오프셋, 항목 수 범위를 넘으면 자동으로 ZIP64를
 
 ## 📝 변경 사항
 
+- **미출시**: 7z AES-256에서 파일 이름도 암호화할 수 있습니다(기본값은 꺼짐, CLI에서는 `--encrypt-header` 사용). [PR #35](https://github.com/Henglie/Evihcra/pull/35)를 기여한 [@siquxhe](https://github.com/siquxhe)에게 감사드립니다.
+
 ### 0.1.4
 
 - **추가**: DEFLATE 혼합 폭 일반 블록과 15-bit fat block 계획·인코딩(Issue #20). 압축률 상하한 수학 증명 및 검증 스크립트(@0jiyejia0 기여). 비트스트림·컨테이너 예산 요약표와 상수 일관성 테스트(@siquxhe 기여). 번체 중문 README(@0w0d 기여).
