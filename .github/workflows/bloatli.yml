@@ -28,13 +28,35 @@ jobs:
             choco install 7zip -y --no-progress
           }
 
-      - name: Ensure Brotli (Windows)
+      - name: Install pinned Google Brotli (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          if (-not (Get-Command brotli -ErrorAction SilentlyContinue)) {
-            choco install brotli -y --no-progress
+          $ErrorActionPreference = 'Stop'
+          # Google official static Windows build; pinned version + SHA-256 so the
+          # cross-decoder check never silently uses a runner-preinstalled brotli.
+          $version = '1.2.1'
+          $expected = '9556acc3223662402cbc5b1a3fa3c4328badf231a7ed1be7128fc6750207188e'
+          $url = "https://github.com/google/brotli/releases/download/v$version/brotli-x64-windows-static.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "brotli-$version"
+          $zip = Join-Path $env:RUNNER_TEMP "brotli-x64-windows-static.zip"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "Brotli archive SHA-256 mismatch: expected $expected, got $actual"
           }
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $exe = Join-Path $dir 'brotli.exe'
+          if (-not (Test-Path $exe)) { throw "brotli.exe missing after extraction: $dir" }
+          & $exe --version
+          # Prepend for this step and every later step (GITHUB_PATH), so the
+          # pinned binary wins over any preinstalled brotli on the runner image.
+          $env:PATH = "$dir;$env:PATH"
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding ascii
+          $resolved = (Get-Command brotli).Source
+          if ($resolved -ne $exe) { throw "PATH resolution picked $resolved instead of pinned $exe" }
+          Write-Host "Using pinned Google Brotli $version at $exe"
 
       - name: Prepare Python environment (python-docx for regression_011)
         id: py
@@ -105,7 +127,14 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then
             EXE="build/bloatli/evihcra-cli.exe"
             BROTLI="$(command -v brotli || true)"
-            if [ -z "$BROTLI" ]; then echo "brotli CLI not found on PATH after Ensure Brotli step" >&2; exit 1; fi
+            if [ -z "$BROTLI" ]; then echo "brotli CLI not found on PATH after pinned install step" >&2; exit 1; fi
+            # Prove the cross-check runs against the pinned Google static build,
+            # not a brotli preinstalled on the runner image.
+            case "$BROTLI" in
+              *brotli-1.2.1*) ;;
+              *) echo "PATH resolved preinstalled brotli instead of pinned 1.2.1: $BROTLI" >&2; exit 1;;
+            esac
+            "$BROTLI" --version
             "${{ steps.py.outputs.path }}" tests/bloatli.py --exe "$EXE" --brotli "$BROTLI" --report evidence/bloatli.json
             "${{ steps.py.outputs.path }}" -c "import json; d=json.load(open('evidence/bloatli.json',encoding='utf-8')); assert d.get('independent_google') is True, 'Google Brotli cross-check missing'"
           else
