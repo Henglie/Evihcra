@@ -324,6 +324,58 @@ def main():
             verify_empty_dirs,
         )
 
+        # 8. ZIP encryption overhead in the non-inflating floor mode (--target 1).
+        # At target=300 the planner may adjust the encoding to offset encryption
+        # overhead; at the floor the deltas are exact.
+        # ZipCrypto = +12 B (12 B legacy header). WinZip AES = +42/+46/+50 B: the data
+        # stream adds salt+2B verify+10B tag = 20/24/28 B, and the 11 B 0x9901 extra is
+        # written to BOTH the local and central headers (22 B). The three AES strengths
+        # differ by exactly 4 B per step (salt 8/12/16).
+        enc_src = in_dir / "enc_floor.bin"
+        enc_src.write_bytes(bytes(range(256)) * 16)
+        enc_plain = enc_src.read_bytes()
+
+        def create_zip_enc(encryption, password=None):
+            out_path = out_dir / f"enc-{encryption}.zip"
+            argv = [str(exe), "create", str(enc_src), "--format", "zip", "--codec", "deflate",
+                    "--target", "1", "--mtime", "fixed", "--encryption", encryption,
+                    "-o", str(out_path), "--json"]
+            if password is not None:
+                argv += ["--password-stdin"]
+            proc = subprocess.run(
+                argv,
+                input=(password + "\n").encode() if password is not None else None,
+                capture_output=True, timeout=120,
+            )
+            assert proc.returncode == 0, (encryption, proc.stderr.decode("utf-8", "replace"))
+            data = json.loads(proc.stdout)
+            assert data["archive_bytes"] == out_path.stat().st_size
+            assert data["security_warnings"] == (["zipcrypto_weak"] if encryption == "zipcrypto" else [])
+            return out_path, data
+
+        base_enc, _ = create_zip_enc("none")
+        base_enc_size = base_enc.stat().st_size
+        enc_delta_expected = {"zipcrypto": 12, "aes128": 42, "aes192": 46, "aes256": 50}
+        enc_sizes = {}
+        for encryption, expected_delta in enc_delta_expected.items():
+            path, data = create_zip_enc(encryption, "enc-pass")
+            size = path.stat().st_size
+            enc_sizes[encryption] = size
+            assert size - base_enc_size == expected_delta, (
+                encryption, size - base_enc_size, expected_delta)
+            # The central directory is unencrypted and must list the single member.
+            with zipfile.ZipFile(path) as zf:
+                assert zf.namelist() == [enc_src.name]
+            rows.append(dict(
+                case=f"zip_enc_{encryption}_delta",
+                source_bytes=len(enc_plain),
+                archive_bytes=size,
+                expected_bytes=base_enc_size + expected_delta,
+                ratio_percent=round(size / len(enc_plain) * 100.0, 6),
+            ))
+        assert enc_sizes["aes192"] - enc_sizes["aes128"] == 4
+        assert enc_sizes["aes256"] - enc_sizes["aes192"] == 4
+
         # 9. 7z header encryption: the plaintext header (H bytes) is replaced by
         # align16(H) ciphertext plus a 51-byte stub carrying three variable-length
         # integers (pack position, coded size, header size). Both files share the

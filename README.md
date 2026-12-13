@@ -22,7 +22,7 @@
 - 勾选“最大化”，让当前编码模板尽量发挥“低效率”：DEFLATE 每字节一个块、每块用 RFC 1951 允许的最宽动态表头，原始流约 **28950%**（GZIP 多 Member 串联约 **31000%**）；XZ 每字节一个带 SHA-256 校验的 4 过滤器独立 Stream，约 **11200%**；7z LZMA2 每字节一个 LZMA 编码块，约 **1200%**；Bloatli 11 级渐近可达 **96250%**；BZip2 每字节 6 组多米诺链码表，约 **522300%**（详见 [压缩率上下限数学证明](docs/BOUNDS_PROOF.md)）。
 - 流式读写与加密，默认不设输入、输出大小或块数上限；大 ZIP 自动使用 ZIP64。
 - 创建 ZIP、7z、gzip、zlib、XZ，以及目录用的 TAR 组合格式。
-- 使用 ZIP AES-256、ZipCrypto 或 7z AES-256 保护内容。
+- 使用 ZIP AES-128/192/256、ZipCrypto 或 7z AES-256 保护内容。
 - CLI 提供预估、生成、JSON 输出和严格误差容限，便于脚本与 AI 调用。
 - docx / xlsx / pptx 可以重编码内部 ZIP，保留文档部件内容，继续以原文档格式打开。
 - 界面和 CLI 支持中、日、韩、英、法、俄、阿、土八语言；阿拉伯语提供 RTL 布局。
@@ -62,7 +62,7 @@
 
 | 格式 | 输入范围 | 编码 | 密码保护 |
 |---|---|---|---|
-| ZIP | 多文件、目录、空文件与空目录 | DEFLATE | AES-256 AE-2 / ZipCrypto |
+| ZIP | 多文件、目录、空文件与空目录 | DEFLATE | AES-128/192/256 AE-2 / ZipCrypto |
 | 7z | 多文件、目录、空文件与空目录 | DEFLATE / LZMA2 | 7z AES-256 |
 | gzip / zlib | 单文件 | DEFLATE | 无 |
 | XZ | 单文件 | LZMA2 | 无 |

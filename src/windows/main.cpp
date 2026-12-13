@@ -124,6 +124,7 @@ struct App {
     std::atomic_bool cancelled{false};
     std::atomic<std::uint64_t> inputDone{0}, inputTotal{0};
     std::vector<InputRow> inputs;
+    std::vector<std::string> encryptionMethods;
     fs::path lastOutput;
     std::optional<Result> result;
     std::wstring status;
@@ -163,6 +164,10 @@ bool selected_using_size() {
 }
 std::string selected_format() {
     return formats.at(static_cast<std::size_t>(std::max(0, selection(Format))));
+}
+std::string selected_encryption() {
+    auto index = static_cast<std::size_t>(selection(Encryption));
+    return index < app.encryptionMethods.size() ? app.encryptionMethods[index] : "none";
 }
 // Bloatli is the project's Brotli codec; only .br and .tar.br carry a level.
 bool selected_bloatli() {
@@ -406,11 +411,30 @@ void translate() {
     for (auto [id, key] : labels)
         set(id, tr(key));
     SetWindowTextW(app.window, (tr("app") + L"  " + wide(EVIHCRA_VERSION)).c_str());
-    int encryption = std::max(0, selection(Encryption));
-    std::vector<std::wstring> items{tr("none"), L"AES-256"};
-    if (selected_format() == "zip")
-        items.push_back(tr("zipcrypto_short"));
-    combo(Encryption, items, encryption);
+    // A row number only has meaning in the menu that was used to select it.
+    const auto previousEncryption = selected_encryption();
+    app.encryptionMethods = {"none"};
+    std::vector<std::wstring> items{tr("none")};
+    auto addEncryption = [&](const char *method, std::wstring label) {
+        app.encryptionMethods.emplace_back(method);
+        items.push_back(std::move(label));
+    };
+    if (selected_format() == "zip") {
+        addEncryption("aes128", L"AES-128");
+        addEncryption("aes192", L"AES-192");
+        addEncryption("aes256", L"AES-256");
+        addEncryption("zipcrypto", tr("zipcrypto_short"));
+    } else if (selected_format() == "7z") {
+        addEncryption("aes256", L"AES-256");
+    }
+    auto retained = std::find(app.encryptionMethods.begin(), app.encryptionMethods.end(),
+                              previousEncryption);
+    if (retained == app.encryptionMethods.end()) {
+        retained = app.encryptionMethods.begin();
+        set(Password, L"");
+        SendMessageW(app.c.at(HeaderEncryption), BM_SETCHECK, BST_UNCHECKED, 0);
+    }
+    combo(Encryption, items, static_cast<int>(retained - app.encryptionMethods.begin()));
     int timeMode = std::max(0, selection(TimeMode));
     combo(TimeMode, {tr("mtime_source"), tr("mtime_now"), tr("mtime_custom"), tr("mtime_fixed")},
           timeMode);
@@ -530,9 +554,9 @@ void place_all(const std::vector<Placement> &places) {
                          SWP_NOZORDER | SWP_NOACTIVATE);
 }
 int side_height() {
+    const auto encryption = selected_encryption();
     bool codec = selected_format() == "7z", level = selected_bloatli(),
-         password = (selected_format() == "zip" || codec) && selection(Encryption) > 0,
-         headerEncryption = codec && selection(Encryption) == 1,
+         password = encryption != "none", headerEncryption = codec && encryption == "aes256",
          customTime = selected_has_mtime() && selection(TimeMode) == 2;
     return 374 + (codec ? 30 : 0) + (level ? 30 : 0) + (password ? 30 : 0) +
            (headerEncryption ? 26 : 0) + (customTime ? 30 : 0);
@@ -563,9 +587,9 @@ void layout_side() {
         availableWidth -= GetSystemMetricsForDpi(SM_CXVSCROLL, app.dpi);
     int width = MulDiv(std::min<LONG>(client.right, availableWidth), 96, app.dpi);
     int shift = app.sideScroll;
+    const auto encryption = selected_encryption();
     bool codec = selected_format() == "7z", level = selected_bloatli(),
-         password = (selected_format() == "zip" || codec) && selection(Encryption) > 0,
-         headerEncryption = codec && selection(Encryption) == 1,
+         password = encryption != "none", headerEncryption = codec && encryption == "aes256",
          customTime = selected_has_mtime() && selection(TimeMode) == 2;
     ShowWindow(app.c.at(Codec), codec ? SW_SHOW : SW_HIDE);
     ShowWindow(app.c.at(LCodec), codec ? SW_SHOW : SW_HIDE);
@@ -1044,9 +1068,8 @@ Options options() {
         bloatli ? "bloatli" : (o.format == "7z" && selection(Codec) == 1 ? "lzma2" : "deflate");
     if (bloatli)
         o.bloatli_quality = selected_level();
-    int encryption = (o.format == "zip" || o.format == "7z") ? selection(Encryption) : 0;
-    o.encryption = encryption == 1 ? "aes256" : encryption == 2 ? "zipcrypto" : "none";
-    if (encryption)
+    o.encryption = selected_encryption();
+    if (o.encryption != "none")
         o.password = fs::path(value(Password)).u8string();
     o.encrypt_header = o.format == "7z" && o.encryption == "aes256" &&
                        SendMessageW(app.c.at(HeaderEncryption), BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -1448,8 +1471,6 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 auto current = value(Output);
                 if (!current.empty())
                     set(Output, output_for_format(fs::path(current), selected_format()).wstring());
-                if (selected_format() != "zip" && selected_format() != "7z")
-                    SendMessageW(app.c.at(Encryption), CB_SETCURSEL, 0, 0);
                 bool bloatli = selected_bloatli();
                 if (bloatli != app.showingBloatli) {
                     bool previous =

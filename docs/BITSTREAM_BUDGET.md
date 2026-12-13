@@ -75,24 +75,30 @@
 
 存储型 chunk（非 fat）则是 3 B 头 `[type=1/2, size−1 高字节, 低字节]` + 原始数据，见 `write_chunks()`（`codec.cpp:470-473`）。
 
-### 2.4 ZIP 加密开销（`archive.cpp:352-357`、`crypto.cpp`）
+### 2.4 ZIP 加密开销（`archive.cpp:355-380`、`crypto.cpp:188-243`）
 
-| 方案 | 每条目附加 | 构成 |
-|---|---:|---|
-| ZipCrypto | **+12 B** | 12 B 加密头（含 1 B 校验） |
-| ZIP AES-256 | **+28 B** | 16 B salt（`crypto.cpp:190`）+ 2 B 密码校验（`crypto.cpp:198-199`）+ 10 B HMAC-SHA1 标签（`crypto.cpp:237`） |
-| AES 扩展字段 `0x9901` | **11 B/条目** | 头 ID 2 + 数据长度 2 + 厂商版本 2 + `AE` 2 + 强度 1 + 真实方法 2（`aes_extra()`，`archive.cpp:641-649`），同时写入 LFH 与 CD |
+加密开销分两部分：**数据流增量**（`zip_crypt_overhead()`，`archive.cpp:355-363`）与 **AES 扩展字段**（`aes_extra()`，`archive.cpp:664-672`，同时写入 LFH 与 CD）。
 
-> 当前仅实现 AES-256 一档（`crypt_size` 中 `aes256 ? 28 : 12`）；AES-128/192 档位（salt 长度 8/12、开销 20/24 B）尚未实现。
+| 方案 | 数据流增量 | 构成（salt + 2 B 校验 + 10 B HMAC 标签） | 扩展字段 | 每条目总增量 |
+|---|---:|---|---:|---:|
+| ZipCrypto | **+12 B** | 12 B 加密头（含 1 B 校验） | 无 | **+12 B** |
+| ZIP AES-128 | **+20 B** | 8 B salt（`crypto.cpp:194-196`）+ 2 B 校验（`crypto.cpp:204-205`）+ 10 B 标签（`crypto.cpp:243`） | 11 B ×2 = 22 B | **+42 B** |
+| ZIP AES-192 | **+24 B** | 12 B salt + 2 B 校验 + 10 B 标签 | 11 B ×2 = 22 B | **+46 B** |
+| ZIP AES-256 | **+28 B** | 16 B salt + 2 B 校验 + 10 B 标签 | 11 B ×2 = 22 B | **+50 B** |
+
+- WinZip AES 密钥长度 = 强度/8（16/24/32 B），salt = 密钥/2（8/12/16 B）；PBKDF2-HMAC-SHA1 1000 轮派生 `2·key + 2` B（AES 密钥 + 等长 HMAC 密钥 + 2 B 校验值，`crypto.cpp:193-205`）。强度字节 1/2/3 由 `zip_aes_strength_id()`（`archive.cpp:365-373`）写入 `0x9901` 字段。
+- `0x9901` 字段 11 B = 头 ID 2 + 数据长度 2 + 厂商版本 2 + `AE` 2 + 强度 1 + 真实方法 2；**LFH 与 CD 各写一份**，故每条目额外 22 B。
+- 上表「总增量」是相对**同明文、同压缩参数、无加密**且未触发 ZIP64 的单文件 ZIP。用 `--target 300` 时，规划器会按目标尺寸调整承载原始数据的编码，固定开销不会直接表现为归档尺寸差；精确差值由 `tests/bounds_proof.py` 第 8 组在 `--target 1` 下限模式断言（12/42/46/50，三档等差 4）。
+- ZipCrypto 为旧式弱加密，仅为兼容旧软件保留：非 `--json` 模式向 stderr 输出 `zipcrypto_warning`，`--json` 模式在 `security_warnings` 数组返回 `"zipcrypto_weak"`（`archive.cpp:1649-1654`）。
 
 ### 2.5 7z 容器与加密
 
-- **StartHeader = 32 B**（`make_seven()`，`archive.cpp:1071,1129-1140`）：
+- **StartHeader = 32 B**（`make_seven()`，`archive.cpp:1094,1152-1163`）：
   - 前缀 12 B = 6 B 签名 `7z BC AF 27 1C` + 2 B 版本 `00 04` + 4 B 起始头 CRC；
   - 体 20 B = 8 B 下一头部偏移 + 8 B 下一头部长度 + 4 B 头部 CRC。
-- **文件数据 AES-256**：外层 AES coder `{6, 0xF1, 7, 1}`（`archive.cpp:550`）+ 内层压缩 coder；salt 8 B + IV 16 B（`crypto.cpp:261`），CBC 模式，密文按 16 B 对齐（`crypt_size()` 对 7z 走 `align64(n,16)`，`archive.cpp:352-356`）。
-- **头部加密（`--encrypt-header`，7z + AES-256）**：`seven_header()`（`archive.cpp:538`）序列化出的真实头部整体经 AES-256-CBC 加密（零填充至 16 B），随后追加明文 EncodedHeader 存根；StartHeader 指向存根，存根用 `pack_pos`/`pack_size` 指回密文，故无密码时 7-Zip 与 py7zr 都读不到文件名。
-  - 相对明文头部的总增量 = `align16(H) − H`（0–15 B 填充）+ `51` 固定字节 + 3 个变长整数（`pack_pos`、`pack_size`、`H`，各 1–9 B）；`H` 为真实头部长度。`seven_encoded_header()` / `seven_encrypted_header_size()`（`archive.cpp:655-686`）与 `size_of()`（`archive.cpp:903-908`）共用该公式。
+- **文件数据 AES-256**：外层 AES coder `{6, 0xF1, 7, 1}`（`archive.cpp:573`）+ 内层压缩 coder；salt 8 B + IV 16 B（`crypto.cpp:261`），CBC 模式，密文按 16 B 对齐（`crypt_size()` 对 7z 走 `align64(n,16)`，`archive.cpp:377-378`）。
+- **头部加密（`--encrypt-header`，7z + AES-256）**：`seven_header()`（`archive.cpp:561`）序列化出的真实头部整体经 AES-256-CBC 加密（零填充至 16 B），随后追加明文 EncodedHeader 存根；StartHeader 指向存根，存根用 `pack_pos`/`pack_size` 指回密文，故无密码时 7-Zip 与 py7zr 都读不到文件名。
+  - 相对明文头部的总增量 = `align16(H) − H`（0–15 B 填充）+ `51` 固定字节 + 3 个变长整数（`pack_pos`、`pack_size`、`H`，各 1–9 B）；`H` 为真实头部长度。`seven_encoded_header()` / `seven_encrypted_header_size()`（`archive.cpp:678-709`）与 `size_of()`（`archive.cpp:925-931`）共用该公式。
   - 存根固定的 51 B：`0x17`(EncodedHeader) + `0x06`(PackInfo) + `0x09` + `0x00` + `0x07`(UnpackInfo) + `0x0B`(Folder) + `0x00` + `0x0C`(CodersUnPackSize) + `0x0A`(CRC) + `0x01` + CRC 4 B + 两个 `0x00` 结束符 + 两个 `su(1)` + coder 头 `0x24` + 4 B AES ID + `su(26)` + 26 B properties（`{0x53, 0x8F}` + salt 8 + IV 16）。
   - 加密头部与成员数据流各自独立派生 salt/IV、独立做 2^19 轮 SHA-256；头部不加压缩 coder（7-Zip 自身用 LZMA+AES，但格式允许单 AES coder，7-Zip 与 py7zr 均接受）。
 
@@ -174,19 +180,22 @@ python3 tests/bounds_proof.py --exe build/bloatli/evihcra-cli --report evidence/
     {"id": "zip_eocd_zip64_total", "value": 98, "unit": "B", "source": "src/core/archive.cpp:718", "pattern": "layout.large.*98 : 22", "formula": "56+20+22", "note": "ZIP64 尾部 = record + locator + EOCD"},
     {"id": "zip64_eocd_record", "value": 56, "unit": "B", "source": "src/core/archive.cpp:995", "pattern": "0x06064b50", "formula": "4+8+2+2+4+4+8+8+8+8", "note": "ZIP64 EOCD Record 签名 0x06064b50"},
     {"id": "zip64_eocd_locator", "value": 20, "unit": "B", "source": "src/core/archive.cpp:1004", "pattern": "0x07064b50", "formula": "4+4+8+4", "note": "ZIP64 EOCD Locator 签名 0x07064b50"},
-    {"id": "zip_crypto_header", "value": 12, "unit": "B", "source": "src/core/archive.cpp:357", "pattern": "aes256.*28.*12", "formula": null, "note": "ZipCrypto 12 B 加密头"},
-    {"id": "zip_aes256_overhead", "value": 28, "unit": "B", "source": "src/core/archive.cpp:357", "pattern": "aes256.*28.*12", "formula": "16+2+10", "note": "16 salt + 2 校验 + 10 HMAC"},
-    {"id": "zip_aes_extra_field", "value": 11, "unit": "B", "source": "src/core/archive.cpp:641", "pattern": "0x9901", "formula": "2+2+2+2+1+2", "note": "AES 扩展字段 0x9901"},
-    {"id": "seven_start_header", "value": 32, "unit": "B", "source": "src/core/archive.cpp:1072", "pattern": "Bytes.32.", "formula": "12+20", "note": "7z StartHeader 占位 32 B"},
-    {"id": "seven_start_prefix", "value": 12, "unit": "B", "source": "src/core/archive.cpp:1134", "pattern": "0xbc, 0xaf, 0x27, 0x1c", "formula": "8+4", "note": "6 签名 + 2 版本 + 4 起始头 CRC"},
-    {"id": "seven_start_body", "value": 20, "unit": "B", "source": "src/core/archive.cpp:1131", "pattern": "le.start, next_offset, 8.", "formula": "8+8+4", "note": "偏移 + 长度 + 头部 CRC"},
-    {"id": "seven_encoded_header_stub", "value": 51, "unit": "B", "source": "src/core/archive.cpp:698", "pattern": "0x17, 0x06", "formula": null, "note": "头部加密的明文存根固定字节；另加 pack_pos/pack_size/H 三个变长整数"},
-    {"id": "seven_header_aes_block", "value": 16, "unit": "B", "source": "src/core/archive.cpp:682", "pattern": "align64.header_size, 16.", "formula": null, "note": "加密头部按 AES CBC 16 B 块零填充"},
+    {"id": "zip_crypto_header", "value": 12, "unit": "B", "source": "src/core/archive.cpp:362", "pattern": "return 28;\\s*return 12;", "formula": null, "note": "ZipCrypto 12 B 加密头（zip_crypt_overhead 默认分支）"},
+    {"id": "zip_aes128_overhead", "value": 20, "unit": "B", "source": "src/core/archive.cpp:357", "pattern": "return 20;", "formula": "8+2+10", "note": "AES-128 数据流开销：8 salt + 2 校验 + 10 HMAC"},
+    {"id": "zip_aes192_overhead", "value": 24, "unit": "B", "source": "src/core/archive.cpp:359", "pattern": "return 24;", "formula": "12+2+10", "note": "AES-192 数据流开销：12 salt + 2 校验 + 10 HMAC"},
+    {"id": "zip_aes256_overhead", "value": 28, "unit": "B", "source": "src/core/archive.cpp:361", "pattern": "return 28;", "formula": "16+2+10", "note": "AES-256 数据流开销：16 salt + 2 校验 + 10 HMAC"},
+    {"id": "zip_aes_extra_field", "value": 11, "unit": "B", "source": "src/core/archive.cpp:664", "pattern": "0x9901", "formula": "2+2+2+2+1+2", "note": "AES 扩展字段 0x9901，LFH 与 CD 各写一份（每条目 22 B）"},
+    {"id": "seven_start_header", "value": 32, "unit": "B", "source": "src/core/archive.cpp:1095", "pattern": "Bytes.32.", "formula": "12+20", "note": "7z StartHeader 占位 32 B"},
+    {"id": "seven_start_prefix", "value": 12, "unit": "B", "source": "src/core/archive.cpp:1157", "pattern": "0xbc, 0xaf, 0x27, 0x1c", "formula": "8+4", "note": "6 签名 + 2 版本 + 4 起始头 CRC"},
+    {"id": "seven_start_body", "value": 20, "unit": "B", "source": "src/core/archive.cpp:1154", "pattern": "le.start, next_offset, 8.", "formula": "8+8+4", "note": "偏移 + 长度 + 头部 CRC"},
+    {"id": "seven_encoded_header_stub", "value": 51, "unit": "B", "source": "src/core/archive.cpp:678", "pattern": "0x17, 0x06", "formula": null, "note": "头部加密的明文存根固定字节；另加 pack_pos/pack_size/H 三个变长整数"},
+    {"id": "seven_header_aes_block", "value": 16, "unit": "B", "source": "src/core/archive.cpp:705", "pattern": "align64.header_size, 16.", "formula": null, "note": "加密头部按 AES CBC 16 B 块零填充"},
     {"id": "seven_aes_salt", "value": 8, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "salt = random_bytes.8.", "formula": null, "note": "7z AES salt"},
     {"id": "seven_aes_iv", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "iv = random_bytes.16.", "formula": null, "note": "7z AES CBC IV"},
-    {"id": "zip_aes_salt", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:190", "pattern": "auto salt = random_bytes.16.", "formula": null, "note": "ZIP AES-256 salt"},
-    {"id": "zip_aes_verify", "value": 2, "unit": "B", "source": "src/core/crypto.cpp:198", "pattern": "keys.data.64.", "formula": null, "note": "PBKDF2 派生的 2 B 密码校验值"},
-    {"id": "zip_aes_hmac_tag", "value": 10, "unit": "B", "source": "src/core/crypto.cpp:237", "pattern": "tag, 10", "formula": null, "note": "HMAC-SHA1 截断标签"},
+    {"id": "zip_aes_salt", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:194", "pattern": "salt_len = key_len / 2", "formula": "32//2", "note": "salt = key_len/2；AES-256 key=32 B 故 salt=16 B（128/192 档为 8/12 B）"},
+    {"id": "zip_aes_derived", "value": 66, "unit": "B", "source": "src/core/crypto.cpp:195", "pattern": "derived_len = 2 \\* key_len \\+ 2", "formula": "2*32+2", "note": "PBKDF2 派生长度 = 2*key + 2（AES key + HMAC key + 2 校验）；AES-256 为 66，128/192 为 34/50"},
+    {"id": "zip_aes_verify", "value": 2, "unit": "B", "source": "src/core/crypto.cpp:204", "pattern": "keys.data\\[2 \\* key_len\\]", "formula": null, "note": "派生缓冲末 2 B 校验值，偏移 2*key_len 与 +1"},
+    {"id": "zip_aes_hmac_tag", "value": 10, "unit": "B", "source": "src/core/crypto.cpp:243", "pattern": "tag, 10", "formula": null, "note": "HMAC-SHA1 截断标签"},
     {"id": "tar_min_archive", "value": 2048, "unit": "B", "source": "src/core/archive.cpp:741", "pattern": "size = 1024", "formula": "1024+512+512", "note": "双零尾块 + 头 + 对齐数据"},
     {"id": "proof_deflate_identities", "value": 1, "unit": "proof", "source": "tests/bounds_proof.py", "pattern": null, "formula": null, "proof": "verify_deflate_identities", "note": "DEFLATE Kraft/开销恒等式"},
     {"id": "proof_bzip2_domino", "value": 1, "unit": "proof", "source": "tests/bounds_proof.py", "pattern": null, "formula": null, "proof": "verify_bzip2_domino_optimality", "note": "BZip2 258 符号 domino 全局最优 DP"}

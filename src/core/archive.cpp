@@ -349,12 +349,34 @@ bool use_lzma(const Options &o) {
 bool use_bzip2(const Options &o) {
     return is_bzip2_format(o) || ((is_zip(o) || is_seven(o)) && !is_document(o) && o.codec == "bzip2");
 }
+// ZIP per-entry encryption overhead on top of the compressed stream:
+// WinZip AES = salt (8/12/16 B for AES-128/192/256) + 2 B verification + 10 B HMAC tag;
+// ZipCrypto adds its 12 B encryption header.
+std::uint64_t zip_crypt_overhead(const Options &o) {
+    if (o.encryption == "aes128")
+        return 20;
+    if (o.encryption == "aes192")
+        return 24;
+    if (o.encryption == "aes256")
+        return 28;
+    return 12;
+}
+// WinZip AES extra-field strength byte: 1 = AES-128, 2 = AES-192, 3 = AES-256; 0 = not AES.
+unsigned zip_aes_strength_id(const std::string &encryption) {
+    if (encryption == "aes128")
+        return 1;
+    if (encryption == "aes192")
+        return 2;
+    if (encryption == "aes256")
+        return 3;
+    return 0;
+}
 std::uint64_t crypt_size(std::uint64_t n, const Options &o, bool directory = false) {
     if (o.encryption == "none" || directory)
         return n;
     if (is_seven(o))
         return align64(n, 16);
-    return add64(n, o.encryption == "aes256" ? 28 : 12);
+    return add64(n, zip_crypt_overhead(o));
 }
 void validate(const Options &o) {
     const std::set<std::string> formats{"zip",     "7z",     "gzip",     "zlib", "xz",
@@ -374,7 +396,8 @@ void validate(const Options &o) {
     if (o.codec == "bzip2" && !is_bzip2_format(o) && !is_seven(o) &&
         !(is_zip(o) && !is_document(o)))
         throw Error("codec");
-    if (o.encryption != "none" && o.encryption != "aes256" && o.encryption != "zipcrypto")
+    if (o.encryption != "none" && o.encryption != "aes128" && o.encryption != "aes192" &&
+        o.encryption != "aes256" && o.encryption != "zipcrypto")
         throw Error("encryption");
     if (o.encryption != "none" && !(is_zip(o) || (is_seven(o) && o.encryption == "aes256")))
         throw Error("encryption");
@@ -684,13 +707,13 @@ std::uint64_t seven_encrypted_header_size(std::uint64_t pack_pos, std::uint64_t 
                  add64(add64(seven_uint_size(pack_pos), seven_uint_size(pack_size)),
                        seven_uint_size(header_size)));
 }
-Bytes aes_extra(unsigned method) {
+Bytes aes_extra(unsigned method, unsigned strength) {
     Bytes out;
     le(out, 0x9901, 2);
     le(out, 7, 2);
     le(out, 2, 2);
     append(out, std::string("AE"));
-    out.push_back(3);
+    out.push_back(static_cast<std::uint8_t>(strength));
     le(out, method, 2);
     return out;
 }
@@ -714,7 +737,7 @@ ZipEntry zip_entry(const Member &m, const EncodingPlan &plan, const Options &o,
     e.offset = offset;
     e.method = m.size ? (use_bzip2(o) ? 12 : 8) : 0;
     e.encrypted = !m.directory && o.encryption != "none";
-    e.aes = e.encrypted && o.encryption == "aes256";
+    e.aes = e.encrypted && zip_aes_strength_id(o.encryption) != 0;
     e.flags |= e.encrypted ? 1 : 0;
     e.large_sizes = m.size >= Zip32 || e.coded >= Zip32;
     e.large_offset = offset >= Zip32;
@@ -736,7 +759,7 @@ ZipEntry zip_entry(const Member &m, const EncodingPlan &plan, const Options &o,
     if (e.method == 12 && e.version < 46)
         e.version = 46;
     if (e.aes) {
-        auto extra = aes_extra(e.method);
+        auto extra = aes_extra(e.method, zip_aes_strength_id(o.encryption));
         append(e.local_extra, extra);
         append(e.central_extra, extra);
         e.method = 99;
@@ -1702,7 +1725,10 @@ std::string plan_json(const Plan &p, const Options &o, bool written) {
     }
     out << "]";
     out << ",\"header_encryption\":" << (o.encrypt_header ? "true" : "false");
-    out << "}";
+    out << ",\"security_warnings\":[";
+    if (o.encryption == "zipcrypto")
+        out << "\"zipcrypto_weak\"";
+    out << "]}";
     return out.str();
 }
 std::string current_local_time_string() {

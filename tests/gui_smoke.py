@@ -254,9 +254,14 @@ def main():
             win32gui.SendMessage(control(107), win32con.WM_KEYUP, win32con.VK_DOWN, 0)
             assert win32gui.SendMessage(control(107), win32con.CB_GETCURSEL, 0, 0) == 1
             select(107, 0)
-            # Encryption through the real UI shares the core and produces a valid ZIP AES file.
-            select(111, 1)
+            # Format and language changes must retain the method, not its menu position.
+            select(111, 3)  # ZIP AES-256
             win32gui.SendMessage(control(112), win32con.WM_SETTEXT, 0, "gui-test-password")
+            select(107, 1)  # 7z
+            assert win32gui.IsWindowVisible(control(129)), "AES-256 was not retained for 7z"
+            select(107, 0)  # ZIP
+            win32gui.SendMessage(window, win32con.WM_COMMAND, 321, 0)
+            win32gui.SendMessage(window, win32con.WM_COMMAND, 320, 0)
             encrypted = root / "gui-encrypted.zip"
             win32gui.SendMessage(control(105), win32con.WM_SETTEXT, 0, str(encrypted))
             click(113)
@@ -264,9 +269,26 @@ def main():
             click(114)
             wait_until(lambda: win32gui.IsWindowEnabled(control(114)))
             assert encrypted.exists(), win32gui.GetWindowText(control(121))
+            with zipfile.ZipFile(encrypted) as archive:
+                info = archive.infolist()[0]
+                fields = info.extra
+                while fields:
+                    tag = int.from_bytes(fields[:2], "little")
+                    size = int.from_bytes(fields[2:4], "little")
+                    if tag == 0x9901:
+                        assert fields[8] == 3, "ZIP AES-256 was silently changed"
+                        break
+                    fields = fields[4 + size:]
+                else:
+                    raise AssertionError("ZIP AES extra field missing")
             test = subprocess.run(["C:/Program Files/7-Zip/7z.exe", "t", str(encrypted), "-pgui-test-password"], capture_output=True, timeout=20)
             assert test.returncode == 0, test.stderr
-            select(111, 0)
+            select(111, 2)  # ZIP AES-192 is not available in 7z
+            select(107, 1)
+            assert not win32gui.IsWindowVisible(control(112))
+            assert not win32gui.IsWindowVisible(control(129))
+            assert not edit_text(112)
+            select(107, 0)
             # Use the actual format and level controls; the normal ZIP target must survive the round trip.
             previous_max = win32gui.SendMessage(control(110), win32con.BM_GETCHECK, 0, 0)
             select(107, 11)  # Bloatli (.br)
