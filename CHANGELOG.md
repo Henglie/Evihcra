@@ -4,14 +4,17 @@
 
 ### 新增
 
-- ZIP 加密新增 AES-128 / AES-192 / AES-256 三档（`--encryption aes128|aes192|aes256`）：WinZip AES 密钥 / salt / PBKDF2 派生长度按强度参数化（salt 8/12/16 B，每条目数据流开销 20/24/28 B；含双写 `0x9901` 扩展字段后，相对无加密的每条目总增量为 42/46/50 B），默认 `aes256` 的常量、布局与尺寸不变。
+- ZIP 加密提供 AES-128 / AES-192 / AES-256 三档（`--encryption aes128|aes192|aes256`）：显式选择 AES-256 时的布局和尺寸不变，未指定加密时仍不加密。对同一压缩参数下、不涉及 ZIP64 的单文件，三档相对未加密的总开销为 42/46/50 B（含 salt、校验、认证及扩展字段）。
 - ZipCrypto 保留为兼容选项：非 `--json` 模式向 stderr 输出弱加密警告，`--json` 模式在 `security_warnings` 数组返回 `zipcrypto_weak`；`formats` 能力 JSON、`--help` 枚举，以及 Windows / macOS / Android 界面的加密选择器同步三档。
 - 测试：interop 增加 AES-128 / AES-192 的 7-Zip 独立解密与错误密码拒绝矩阵；bounds_proof 新增 `--target 1` 下限模式加密尺寸差值断言（ZipCrypto +12、AES-128/192/256 +42/46/50，三档等差 4）；doc_constants 同步参数化后的常量锚点。
+- 开发工具：`tools/corpus_gen.py` 用固定内容的夹具生成空文件、Unicode 目录、ZIP64、多流和加密等归档边界样本，支持 smoke / standard / full 三档。清单记录实际尺寸、SHA-256 和独立解码结果；`--fresh` 在子目录中生成新一次结果，`--check` 离线复验，缺少解码器时报告未完成并返回非零。加密样本仍使用随机 salt / IV。
 - 7z 支持加密文件名（Issue #28）：新增 `--encrypt-header`（仅 7z + AES-256，默认关闭，现有输出不变），把序列化头部用独立 salt/IV 的 AES-256-CBC 加密后写入数据流之后，再以 51 字节明文 EncodedHeader 存根（单 AES coder `{6,F1,7,1}`、CodersUnPackSize = 真实头部长度、CRC32 覆盖明文头部）指向它；无密码时成员名不可见，7-Zip 16.02 与 py7zr 1.1.4 双解码验证通过。长度增量闭式可算：`(align16(H) − H) + 51 + varint(pack_pos) + varint(pack_size) + varint(H)`，`--json` 新增 `header_encryption` 字段，`formats` 能力 JSON 声明 `header_encryption: ["7z"]`；Windows / macOS / Android 界面新增「加密文件名」复选框（仅 7z + AES-256 可见），九语言 README 与预算文档同步。
 - 测试：interop 增加头部加密的 7-Zip 独立列举/解压与错误密码拒绝用例；bounds_proof 新增第 9 块头部加密存根逐字段断言（存根布局、pack 位置、对齐长度、长度增量与成员名不泄漏）；doc_constants 同步加密头部常量锚点。
 
 ### 修复
 
+- Windows 在 ZIP、7z 间切换时按加密方式保留选项，不会把 AES-256 切成 AES-128；新格式不支持原方式时清空加密选择及密码。
+- Windows CI 使用版本及 SHA-256 固定的 Google Brotli 运行交叉解码，不再依赖 runner 的预装版本。
 - 修复 `--encrypt-header` 在数据区长度跨过 varint 宽度边界（约 128 / 16384 字节）时 `size_of()` 多预测 1 字节、生成报 `Internal size check failed` 的问题：存根 pack_pos 统一以 byte 32 为原点（与写入端 `header_start - 32` 一致），interop 增加 80–16384 字节边界扫描回归。
 - 修复 Windows 界面新增「加密文件名」复选框时控件 ID 挤占 Preview/Create/Cancel 等稳定 ID（GUI 冒烟测试硬编码 ID）、以及勾选后旧预览未清除的问题。
 - 调整 Windows 默认窗口高度，避免启用 7z AES-256 时遮住「打开目录」按钮；GUI 冒烟测试覆盖勾选后清空预览及独立解压。

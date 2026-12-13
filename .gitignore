@@ -67,6 +67,7 @@
 !/tests/bloatli.py
 !/tests/bounds_proof.py
 !/tests/core_tests.cpp
+!/tests/corpus_gen_safety.py
 !/tests/doc_constants_check.py
 !/tests/gui_languages.py
 !/tests/gui_smoke.py
@@ -83,6 +84,7 @@
 !/tools/build-android.ps1
 !/tools/build.ps1
 !/tools/capture_screenshots.py
+!/tools/corpus_gen.py
 !/tools/distribution.py
 !/tools/generate_icon.py
 !/tools/package_macos.py
