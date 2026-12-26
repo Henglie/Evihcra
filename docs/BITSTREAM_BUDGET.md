@@ -193,7 +193,7 @@ python3 tests/bounds_proof.py --exe build/bloatli/evihcra-cli --report evidence/
     {"id": "seven_aes_salt", "value": 8, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "salt = random_bytes.8.", "formula": null, "note": "7z AES salt"},
     {"id": "seven_aes_iv", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "iv = random_bytes.16.", "formula": null, "note": "7z AES CBC IV"},
     {"id": "zip_aes_salt", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:194", "pattern": "salt_len = key_len / 2", "formula": "32//2", "note": "salt = key_len/2；AES-256 key=32 B 故 salt=16 B（128/192 档为 8/12 B）"},
-    {"id": "zip_aes_derived", "value": 66, "unit": "B", "source": "src/core/crypto.cpp:195", "pattern": "derived_len = 2 \\* key_len \\+ 2", "formula": "2*32+2", "note": "PBKDF2 派生长度 = 2*key + 2（AES key + HMAC key + 2 校验）；AES-256 为 66，128/192 为 34/50"},
+    {"id": "zip_aes_derived", "value": 66, "unit": "B", "source": "src/core/crypto.cpp:195", "pattern": "derived_len = static_cast<std::uint32_t>\\(2 \\* key_len \\+ 2\\)", "formula": "2*32+2", "note": "PBKDF2 派生长度 = 2*key + 2（AES key + HMAC key + 2 校验）；AES-256 为 66，128/192 为 34/50"},
     {"id": "zip_aes_verify", "value": 2, "unit": "B", "source": "src/core/crypto.cpp:204", "pattern": "keys.data\\[2 \\* key_len\\]", "formula": null, "note": "派生缓冲末 2 B 校验值，偏移 2*key_len 与 +1"},
     {"id": "zip_aes_hmac_tag", "value": 10, "unit": "B", "source": "src/core/crypto.cpp:243", "pattern": "tag, 10", "formula": null, "note": "HMAC-SHA1 截断标签"},
     {"id": "tar_min_archive", "value": 2048, "unit": "B", "source": "src/core/archive.cpp:741", "pattern": "size = 1024", "formula": "1024+512+512", "note": "双零尾块 + 头 + 对齐数据"},
