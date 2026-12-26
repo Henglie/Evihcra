@@ -152,6 +152,7 @@ ZIP32 のサイズ、オフセット、項目数の範囲を超えると ZIP64 �
 ## 📝 更新内容
 
 - **未リリース**：7z の AES-256 でファイル名も暗号化できます（既定では無効。CLI では `--encrypt-header` を使用）。[PR #35](https://github.com/Henglie/Evihcra/pull/35) を寄せてくれた [@siquxhe](https://github.com/siquxhe) に感謝します。
+- **未リリース**：7z で BZip2 を多層に連結できます（既定は 1 層。CLI では `--codec bzip2 --layers N`）。サイズは層ごとに乗算されるため、先に `plan` で確認してください。展開には 7-Zip または WinRAR が必要で、Windows 付属の tar では開けません。
 
 ### 0.1.4
 

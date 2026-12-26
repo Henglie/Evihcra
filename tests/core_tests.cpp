@@ -295,6 +295,60 @@ int main() {
         check(high.size_error == static_cast<std::int64_t>(high.archive_size) - INT64_MAX,
               "An unreachable high byte target yields an exact negative error");
 
+        // 7z coder chain: each BZip2 layer encodes the complete stream of the layer inside it.
+        const auto chain_source = directory / "chain.bin";
+        std::ofstream(chain_source, std::ios::binary) << 'A';
+        Options chain;
+        chain.inputs = {chain_source};
+        chain.output = directory / "chain.7z";
+        chain.format = "7z";
+        chain.codec = "bzip2";
+        chain.maximize = true;
+        const auto one_layer = plan_archive(chain).streams[0].packed_size;
+        chain.layers = 2;
+        const auto two_layers = plan_archive(chain);
+        check(two_layers.inner[0].size() == 1 && two_layers.inner[0][0].packed_size == one_layer &&
+                  two_layers.streams[0].packed_size == 14 + 5223 * one_layer,
+              "A second layer multiplies the maximum again");
+        chain.layers = 5;
+        check(plan_archive(chain).archive_size <= static_cast<std::uint64_t>(INT64_MAX),
+              "Five maximal layers of one byte still fit");
+        chain.layers = 6;
+        check_error([&] { plan_archive(chain); }, "size_overflow", "Reject a sixth maximal layer");
+        for (std::uint64_t layers : {0, 9}) {
+            chain.layers = layers;
+            check_error([&] { plan_archive(chain); }, "layers", "Reject unsupported layer counts");
+        }
+        chain.maximize = false;
+        for (std::uint64_t layers : {2, 3, 4, 5, 6, 7, 8}) {
+            chain.layers = layers;
+            chain.pure = true;
+            const auto least = plan_archive(chain).archive_size;
+            chain.pure = false;
+            // Every doubling from the floor upwards, across the inner-layer switches.
+            for (auto wanted = least; wanted < (1ull << 62) / 2 &&
+                                      static_cast<double>(wanted) < std::pow(5223.0, layers);
+                 wanted *= 2) {
+                chain.target_size = wanted;
+                const auto plan = plan_archive(chain);
+                check(std::abs(static_cast<double>(plan.size_error)) <= 1000 + wanted * 0.0005,
+                      "Layered targets have no gap");
+            }
+            chain.target_size.reset();
+        }
+        chain.layers = 3;
+        chain.pure = true;
+        const auto chain_size = create_archive(chain).archive_size;
+        check(chain_size == fs::file_size(chain.output),
+              "Layered creation matches its plan");
+        chain.output = directory / "chain.zip";
+        chain.format = "zip";
+        check_error([&] { plan_archive(chain); }, "layers", "Layers require 7z");
+        chain.output = directory / "chain-lzma2.7z";
+        chain.format = "7z";
+        chain.codec = "lzma2";
+        check_error([&] { plan_archive(chain); }, "layers", "Layers require BZip2");
+
         auto make_sparse_inputs = [&](const std::string &prefix, int count, std::uint64_t bytes,
                                       std::error_code &ec) -> std::vector<fs::path> {
             ec.clear();

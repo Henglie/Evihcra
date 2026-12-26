@@ -55,7 +55,8 @@ $$
 
 > **全局结论（单文件普通输入，$n \to \infty$）**：
 > - 全局下确界为 Bloatli 0 级的 **$100.0000916\%$**（所有普通非空输入恒有 $R(x) > 100\%$）；
-> - 全局最高上限为 BZip2（6 组多米诺链）的 **$522300\%$**（5223 倍）。
+> - 单层编码的全局最高上限为 BZip2（6 组多米诺链）的 **$522300\%$**（5223 倍）；
+> - 7z 可在一个 Folder 内串联 $k$ 层 BZip2，上限随之变为 $5223^k$ 倍（见推论 2，需显式指定 `--layers`）。
 
 ---
 
@@ -206,6 +207,18 @@ $$
 
 > **注**：若不要求各字节值严格等长（放弃 $O(1)$ 无读盘规划），奇数 `sym` 直接复用 `pass` 表可省去 `odd` 调平的 8 bits，使单块达 $41792\text{ bits} = 5224\text{ B/B}$（$522400\%$），此为无冗余选择器、无差分抖动规则下 BZip2 单字节块的绝对理论上限。
 
+### 推论 2（7z 编码器串联上限）
+
+7z 的 Folder 可包含多个 coder，并用 BindPair 把一个 coder 的输出接到下一个的输入。`--layers k` 令 $k$ 个 BZip2 coder 首尾相接，第 $j$ 层把第 $j-1$ 层的**完整输出流**当作原文再编码一遍。记 $S_0 = n$，由定理 5：
+
+$$
+S_j = 5223\,S_{j-1} + 14 \implies S_k = 5223^k\,n + 14 \cdot \frac{5223^k - 1}{5222} \implies R_{\max}^{\mathrm{7z},k} = \mathbf{5223^k \times 100\%}
+$$
+
+各层仍逐条满足 §1 的规则：每个块恰好产出 1 字节，且这个字节属于下一层解码所必需的码流，删去任何一层的任何一个块都无法还原原文。`--pure` 时同理以定理 3 逐层代入，下限为 $127.25^k$ 倍。
+
+$k$ 受产物上限 `INT64_MAX` 约束：1 字节输入最多 5 层取最大（$5223^5 \approx 3.89 \times 10^{18}$），或 8 层取最小（约 $7.7 \times 10^{16}$ B，第 9 层即越界），故 `--layers` 取 1–8。实测 7-Zip 与 WinRAR 每个 Folder 最多接受 32 个 coder，不构成额外限制。
+
 ---
 
 ## 5. Bloatli（Brotli / RFC 7932）
@@ -296,7 +309,8 @@ $$
 
 1. 数值复验 BZip2 单表 $TV_{\max} = 3315$（$129 \le S_{\mathrm{high}} \le 2^{16}$ 区间动态规划穷举）及所有 DEFLATE / BZip2 / Bloatli 位长常数；
 2. 调用已编译的 `Evihcra` / `evihcra-cli` 实际生成 13 组覆盖上述全部上下界与容器边界的代表性归档（包含 1 MiB 全零 Bloatli 0 级、DEFLATE/GZIP/LZMA2/XZ/BZip2/Bloatli 11 级上下限、1 B `tar.bz2` 千万倍膨胀、1 B + 1000 空目录 ZIP）；
-3. 使用 Python 标准库（`zlib`、`gzip`、`bz2`、`lzma`、`zipfile`、`tarfile`）及内置 Brotli 解码器完成逐字节无损还原校验，并断言实测体积与上述理论公式精确吻合至单字节。
+3. 使用 Python 标准库（`zlib`、`gzip`、`bz2`、`lzma`、`zipfile`、`tarfile`）及内置 Brotli 解码器完成逐字节无损还原校验，并断言实测体积与上述理论公式精确吻合至单字节；
+4. 生成 2 层 BZip2 串联的 7z，核对 $S_2$、Folder 的 coder 与 BindPair 字段，并用标准库 `bz2` 连解两次还原。
 
 ```sh
 python3 tests/bounds_proof.py --exe build/native-release/evihcra-cli

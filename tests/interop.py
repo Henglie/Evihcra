@@ -464,6 +464,27 @@ def main():
             assert dest.stat().st_size == result["archive_bytes"]
             assert (unpack7(dest, password) / bz_source.name).read_bytes() == bz_source.read_bytes()
             cases.append({"case": f"bzip2/encrypted/{fmt}/{encryption}", "archive_bytes": dest.stat().st_size})
+        # 7z coder chains: 7-Zip must undo every BZip2 layer, with and without AES in front.
+        for label, options, password in [
+                ("pure", ["--pure"], None),
+                ("target", ["--target-size", "20MiB"], None),
+                ("aes256", ["--pure", "--encryption", "aes256"], "测试-chain-2026"),
+                ("aes256-header", ["--pure", "--encryption", "aes256", "--encrypt-header"],
+                 "测试-chain-2026")]:
+            dest = root / f"bzip2-chain-{label}.7z"
+            result = cli("create", [bz_source], dest, "--codec", "bzip2", "--layers", "2", *options,
+                         password=password)
+            assert dest.stat().st_size == result["archive_bytes"] and result["layers"] == 2
+            assert (unpack7(dest, password) / bz_source.name).read_bytes() == bz_source.read_bytes()
+            cases.append({"case": f"bzip2/chain/{label}", "archive_bytes": dest.stat().st_size})
+        chained = root / "chained-directory.7z"
+        cli("create", [directory], chained, "--codec", "bzip2", "--layers", "2", "--pure")
+        out = unpack7(chained)
+        assert {p.relative_to(out).as_posix(): p.read_bytes()
+                for p in out.rglob("*") if p.is_file()} == expected
+        cases.append({"case": "bzip2/chain/directory", "archive_bytes": chained.stat().st_size})
+        cli("create", [bz_source], root / "bad-chain.zip", "--codec", "bzip2", "--layers", "2",
+            error="layers")
         tbz = root / "directory.tar.bz2"
         tbz_result = cli("create", [directory], tbz, "--format", "tar.bz2", "--pure")
         assert tbz.stat().st_size == tbz_result["archive_bytes"]

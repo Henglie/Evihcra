@@ -90,6 +90,8 @@ Checksums stream_lzma2(Source &, std::uint64_t size, const EncodingPlan &, Sink 
 // A complete .xz file: stream header, Blocks, Index and footer (one or more concatenated Streams).
 Checksums stream_xz(Source &, std::uint64_t size, const EncodingPlan &, Sink &, const Control &);
 Checksums stream_bzip2(Source &, std::uint64_t size, const EncodingPlan &, Sink &, const Control &);
+// The same encoder as a Sink expecting exactly `size` bytes, so layers can be stacked.
+std::unique_ptr<Sink> bzip2_sink(Sink &, std::uint64_t size, const EncodingPlan &, const Control &);
 // A complete .gz file (single or concatenated RFC 1952 members).
 Checksums stream_gzip(Source &, std::uint64_t size, const EncodingPlan &, Sink &, const Control &,
                       std::uint32_t mtime = 0);

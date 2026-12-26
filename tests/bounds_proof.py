@@ -462,6 +462,31 @@ def main():
             ratio_percent=round(len(enc_blob) / len(seven_src.read_bytes()) * 100.0, 6),
         ))
 
+        # 10. 7z coder chain (Corollary 2): the second layer encodes every byte of the
+        # first layer's complete stream, so S_2 = 5223 * (5223*n + 14) + 14. The folder
+        # must list both BZip2 coders and bind the outer one's output to the inner one.
+        out_path = out_dir / "chain.7z"
+        res = cli("create", str(f_one), "--format", "7z", "--codec", "bzip2", "--layers", "2",
+                  "--maximize", "--mtime", "fixed", "-o", str(out_path))
+        blob = out_path.read_bytes()
+        assert len(blob) == res["archive_bytes"] and res["layers"] == 2
+        inner_size = 5223 + 14
+        packed = 5223 * inner_size + 14
+        assert int.from_bytes(blob[12:20], "little") == packed, "packed stream length"
+        inner = bz2.decompress(blob[32:32 + packed])
+        assert len(inner) == inner_size and bz2.decompress(inner) == b"A"
+        folder = b"\x0b\x01\x00\x02" + b"\x03\x04\x02\x02" * 2 + b"\x01\x00\x0c"
+        at = blob.index(folder, 32 + packed) + len(folder)
+        size, at = seven_uint(blob, at)
+        assert size == inner_size and seven_uint(blob, at)[0] == 1, "unpack sizes, outermost first"
+        rows.append(dict(
+            case="seven_bzip2_chain_2_layers",
+            source_bytes=1,
+            archive_bytes=len(blob),
+            expected_bytes=len(blob) - packed + 5223 ** 2 + 5223 * 14 + 14,
+            ratio_percent=round(len(blob) * 100.0, 6),
+        ))
+
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps({"verified": True, "cases": rows}, indent=2) + "\n", encoding="utf-8")

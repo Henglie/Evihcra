@@ -349,6 +349,13 @@ bool use_lzma(const Options &o) {
 bool use_bzip2(const Options &o) {
     return is_bzip2_format(o) || ((is_zip(o) || is_seven(o)) && !is_document(o) && o.codec == "bzip2");
 }
+// Bytes entering the outermost encoder of stream i: the source itself, or the
+// complete stream of the layer below in a 7z coder chain.
+std::uint64_t coded_input(const Plan &p, const Options &o, std::size_t i) {
+    if (!is_zip(o) && !is_seven(o))
+        return p.stream_size;
+    return p.inner[i].empty() ? p.members[i].size : p.inner[i].back().packed_size;
+}
 // ZIP per-entry encryption overhead on top of the compressed stream:
 // WinZip AES = salt (8/12/16 B for AES-128/192/256) + 2 B verification + 10 B HMAC tag;
 // ZipCrypto adds its 12 B encryption header.
@@ -403,6 +410,9 @@ void validate(const Options &o) {
         throw Error("encryption");
     if (o.encrypt_header && !(is_seven(o) && o.encryption == "aes256"))
         throw Error("header_encryption");
+    // A ninth layer exceeds MaxArchiveSize even for one byte with minimal layers.
+    if (o.layers < 1 || o.layers > 8 || (o.layers > 1 && !(is_seven(o) && use_bzip2(o))))
+        throw Error("layers");
     if (is_document(o) && o.encryption != "none")
         throw Error("document_encryption");
     if (o.encryption != "none" && o.password.empty())
@@ -567,19 +577,27 @@ Bytes seven_header(const Plan &p, const Options &o, const std::vector<std::uint3
             ++count;
             su(pack, crypt_size(p.streams[i].packed_size, o));
             bool encrypted = o.encryption == "aes256";
-            su(folders, encrypted ? 2 : 1);
+            // Coders are listed from the packed stream towards the file: AES if any,
+            // then the compression layers, outermost first.
+            const auto coders = o.layers + (encrypted ? 1 : 0);
+            su(folders, coders);
             if (encrypted)
                 append(folders,
                        coder({6, 0xf1, 7, 1}, properties.empty() ? Bytes(26, 0) : properties[i]));
-            append(folders, coder(use_lzma(o)    ? Bytes{0x21}
-                                  : use_bzip2(o) ? Bytes{4, 2, 2}
-                                                 : Bytes{4, 1, 8},
-                                  use_lzma(o) ? Bytes{8} : Bytes{}));
-            if (encrypted) {
-                su(folders, 1);
-                su(folders, 0);
-                su(sizes, p.streams[i].packed_size);
+            for (std::uint64_t layer = 0; layer < o.layers; ++layer)
+                append(folders, coder(use_lzma(o)    ? Bytes{0x21}
+                                      : use_bzip2(o) ? Bytes{4, 2, 2}
+                                                     : Bytes{4, 1, 8},
+                                      use_lzma(o) ? Bytes{8} : Bytes{}));
+            // Bind each coder's input to the output of the coder before it.
+            for (std::uint64_t input = 1; input < coders; ++input) {
+                su(folders, input);
+                su(folders, input - 1);
             }
+            if (encrypted)
+                su(sizes, p.streams[i].packed_size);
+            for (auto layer = p.inner[i].rbegin(); layer != p.inner[i].rend(); ++layer)
+                su(sizes, layer->packed_size);
             su(sizes, p.members[i].size);
             le(crc, crcs.empty() ? 0 : crcs[i], 4);
         }
@@ -1120,7 +1138,18 @@ void make_seven(AtomicOutput &output, const Plan &p, const Options &o, const Con
                              if (control.progress)
                                  control.progress(add64(done, read), p.source_size);
                          }};
-        crcs[i] = encode(source, m.size, p.streams[i], *target, o, progress).crc32();
+        // Wrap the outer layers around the output; the innermost one reads the file.
+        const auto &inner = p.inner[i];
+        std::vector<std::unique_ptr<Sink>> outer;
+        for (auto layer = inner.size(); layer > 0; --layer) {
+            const auto &plan = layer == inner.size() ? p.streams[i] : inner[layer];
+            outer.push_back(bzip2_sink(*target, inner[layer - 1].packed_size, plan, control));
+            target = outer.back().get();
+        }
+        crcs[i] = encode(source, m.size, inner.empty() ? p.streams[i] : inner[0], *target, o,
+                         progress).crc32();
+        for (auto layer = outer.rbegin(); layer != outer.rend(); ++layer)
+            (*layer)->finish();
         if (encrypted)
             encrypted->finish();
         if (output.position() - start != crypt_size(p.streams[i].packed_size, o))
@@ -1292,6 +1321,7 @@ Plan plan_archive(const Options &o, const Control &control) {
     if (is_seven(o) && o.encryption != "none" && !p.source_size)
         throw Error("empty_encryption");
     p.streams.resize(is_zip(o) || is_seven(o) ? p.members.size() : 1);
+    p.inner.resize(p.streams.size());
     for (auto &stream : p.streams)
         stream = {0, 0, 0};
     // Clamp byte targets below 2^63 so double conversion never overshoots INT64_MAX;
@@ -1338,6 +1368,44 @@ Plan plan_archive(const Options &o, const Control &control) {
         for (auto &stream : p.streams)
             stream = {0, 0, 0};
     }
+    // Inner layers of a coder chain are either minimal or maximal, and only the
+    // outermost one is tuned to the target. Raising inner layers one at a time
+    // leaves no gap: a maximal layer over a minimal one is slightly larger than
+    // the same two layers the other way round.
+    std::uint64_t coded_size = p.stream_size;
+    if (o.layers > 1) {
+        auto stack = [&](std::uint64_t raised) {
+            coded_size = 0;
+            for (std::size_t i = 0; i < p.members.size(); ++i) {
+                p.inner[i].clear();
+                for (std::uint64_t layer = 0; p.members[i].size && layer + 1 < o.layers; ++layer)
+                    p.inner[i].push_back(plan_bzip2(coded_input(p, o, i), 0, o.max_blocks,
+                                                    layer < raised, layer >= raised));
+                coded_size = add64(coded_size, coded_input(p, o, i));
+            }
+        };
+        auto reaches_target = [&] {
+            try {
+                for (std::size_t i = 0; i < p.streams.size(); ++i)
+                    if (p.members[i].size)
+                        p.streams[i] = plan_bzip2(coded_input(p, o, i), 0, o.max_blocks, true, false);
+                const auto most = size_of(p, o);
+                return by_size ? *o.target_size <= most : desired <= static_cast<double>(most);
+            } catch (const Error &error) {
+                if (error.key != "size_overflow")
+                    throw;
+                return true;
+            }
+        };
+        std::uint64_t raised = o.maximize ? o.layers - 1 : 0;
+        stack(raised);
+        if (!o.maximize && !o.pure) {
+            while (raised + 1 < o.layers && !reaches_target())
+                stack(++raised);
+            for (auto &stream : p.streams)
+                stream = {0, 0, 0};
+        }
+    }
     std::vector<EncodingPlan> best;
     std::uint64_t best_size = 0;
     std::uint64_t last_size = UINT64_MAX;
@@ -1353,7 +1421,7 @@ Plan plan_archive(const Options &o, const Control &control) {
         }
         for (std::size_t i = 0; i < p.streams.size(); ++i) {
             control.check();
-            auto n = is_zip(o) || is_seven(o) ? p.members[i].size : p.stream_size;
+            auto n = coded_input(p, o, i);
             if (!n && (is_zip(o) || is_seven(o)))
                 continue;
             if (is_brotli(o)) {
@@ -1386,7 +1454,7 @@ Plan plan_archive(const Options &o, const Control &control) {
             }
             auto share =
                 (is_zip(o) || is_seven(o))
-                    ? (p.stream_size ? available * (static_cast<double>(n) / p.stream_size) : 0)
+                    ? (coded_size ? available * (static_cast<double>(n) / coded_size) : 0)
                     : available;
             p.streams[i] = is_xz(o)     ? plan_xz(n, available, o.max_blocks, o.maximize, o.pure)
                            : is_gzip(o) ? plan_gzip(n, available, o.max_blocks, o.maximize, o.pure)
@@ -1432,7 +1500,7 @@ Plan plan_archive(const Options &o, const Control &control) {
         const bool per_member = is_zip(o) || is_seven(o);
         const double infinity = std::numeric_limits<double>::infinity();
         auto backoff_stream = [&](std::size_t i) {
-            const auto n = per_member ? p.members[i].size : p.stream_size;
+            const auto n = coded_input(p, o, i);
             const auto initial_stream = p.streams[i];
             const auto initial_size = p.archive_size;
             const std::uint64_t stream_current = (is_xz(o) || is_gzip(o) || is_brotli(o))
@@ -1531,7 +1599,7 @@ Plan plan_archive(const Options &o, const Control &control) {
             for (auto i : candidates) {
                 control.check();
                 const auto previous = p.streams[i];
-                const auto min_stream = plan_min_stream(p.members[i].size);
+                const auto min_stream = plan_min_stream(coded_input(p, o, i));
                 if (min_stream.packed_size >= previous.packed_size)
                     continue;
                 const auto old_coded = crypt_size(previous.packed_size, o);
@@ -1579,7 +1647,7 @@ Plan plan_archive(const Options &o, const Control &control) {
                 control.check();
                 if (at_target(p.archive_size))
                     break;
-                auto n = p.members[i].size;
+                auto n = coded_input(p, o, i);
                 if (!n)
                     continue;
                 auto previous = p.streams[i];
@@ -1725,6 +1793,7 @@ std::string plan_json(const Plan &p, const Options &o, bool written) {
     }
     out << "]";
     out << ",\"header_encryption\":" << (o.encrypt_header ? "true" : "false");
+    out << ",\"layers\":" << o.layers;
     out << ",\"security_warnings\":[";
     if (o.encryption == "zipcrypto")
         out << "\"zipcrypto_weak\"";

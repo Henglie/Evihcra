@@ -55,7 +55,8 @@ All upper bounds are analyzed under Evihcra's **no-filler rules**:
 
 > **Global takeaways (single-file ordinary inputs, $n \to \infty$)**:
 > - Global infimum: Bloatli quality 0 at **$100.0000916\%$** (every ordinary non-empty input strictly satisfies $R(x) > 100\%$);
-> - Global supremum: BZip2 (6 domino-chain tables) at **$522300\%$** ($5223\times$).
+> - Global supremum for a single coding layer: BZip2 (6 domino-chain tables) at **$522300\%$** ($5223\times$);
+> - A 7z folder can chain $k$ BZip2 layers, which raises the bound to $5223^k\times$ (Corollary 2; only with an explicit `--layers`).
 
 ---
 
@@ -206,6 +207,18 @@ $$
 
 > **Remark**: Dropping byte-value-independent sizing (forgoing $O(1)$ planning) allows odd `sym` to reuse `pass` directly without the 8-bit `odd` adjustment, reaching $41792\text{ bits} = 5224\text{ B/B}$ ($522400\%$), the absolute single-byte limit without unused selectors or delta oscillation.
 
+### Corollary 2 (7z Coder-Chain Upper Bound)
+
+A 7z folder may hold several coders, with BindPairs feeding one coder's output into the next. `--layers k` connects $k$ BZip2 coders end to end; layer $j$ encodes the **complete output stream** of layer $j-1$ as its payload. With $S_0 = n$, Theorem 5 gives:
+
+$$
+S_j = 5223\,S_{j-1} + 14 \implies S_k = 5223^k\,n + 14 \cdot \frac{5223^k - 1}{5222} \implies R_{\max}^{\mathrm{7z},k} = \mathbf{5223^k \times 100\%}
+$$
+
+Every layer satisfies the rules of §1 on its own: each block emits exactly 1 byte, and that byte belongs to a stream the next layer needs, so removing any block of any layer makes the file unrecoverable. With `--pure`, applying Theorem 3 per layer gives a minimum of $127.25^k\times$.
+
+The archive must not exceed `INT64_MAX`, which bounds $k$: a 1-byte input allows at most 5 maximal layers ($5223^5 \approx 3.89 \times 10^{18}$) or 8 minimal ones (about $7.7 \times 10^{16}$ B; a ninth overflows), so `--layers` accepts 1-8. In our tests 7-Zip and WinRAR accept up to 32 coders per folder, which is not a further restriction.
+
 ---
 
 ## 5. Bloatli (Brotli / RFC 7932)
@@ -292,7 +305,7 @@ Outside the single-file $n \to \infty$ regime, three boundary effects arise (see
 
 ## 8. Independent Reproduction and Verification
 
-Run [`tests/bounds_proof.py`](../tests/bounds_proof.py) to independently verify both the combinatorial proof steps (DEFLATE Kraft/overhead identities and the BZip2 domino-chain DP) and 13 end-to-end archive cases in a temporary directory using Python's standard library decoders (`zlib`, `gzip`, `bz2`, `lzma`, `zipfile`, `tarfile`) and the built-in Brotli decoder:
+Run [`tests/bounds_proof.py`](../tests/bounds_proof.py) to independently verify both the combinatorial proof steps (DEFLATE Kraft/overhead identities and the BZip2 domino-chain DP) and 13 end-to-end archive cases in a temporary directory using Python's standard library decoders (`zlib`, `gzip`, `bz2`, `lzma`, `zipfile`, `tarfile`) and the built-in Brotli decoder. It also builds a two-layer BZip2 7z chain, checks $S_2$ and the folder's coder and BindPair fields, and restores the input by running `bz2` twice:
 
 ```sh
 python3 tests/bounds_proof.py --exe build/native-release/evihcra-cli

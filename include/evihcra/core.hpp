@@ -26,6 +26,9 @@ struct Options {
     // 7z only: encrypt the archive header so member names need the password.
     // Requires encryption == "aes256"; the flag never changes plain output.
     bool encrypt_header = false;
+    // 7z with BZip2 only: chain this many BZip2 coders in each folder, every
+    // layer encoding the complete stream of the layer inside it.
+    std::uint64_t layers = 1;
     double target = 300.0;
     double tolerance = -1.0; // percentage points; negative means nearest representable
     bool maximize = false;
@@ -86,6 +89,8 @@ struct EncodingPlan {
 struct Plan {
     std::vector<Member> members;
     std::vector<EncodingPlan> streams;
+    // 7z coder chains: inner[i] holds the layers below streams[i], innermost first.
+    std::vector<std::vector<EncodingPlan>> inner;
     std::uint64_t source_size = 0;
     std::uint64_t stream_size = 0; // may include TAR framing
     std::uint64_t archive_size = 0;
