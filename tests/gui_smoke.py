@@ -335,7 +335,8 @@ def main():
             wait_until(lambda: win32gui.IsWindowEnabled(control(115)))
             click(115)
             wait_until(lambda: win32gui.IsWindowEnabled(control(114)))
-            assert "Cancelled" in win32gui.GetWindowText(control(121))
+            status = win32gui.GetWindowText(control(121))
+            assert "Cancelled" in status or "任务已取消" in status, status
             assert not cancelled_output.exists()
             assert not list(root.glob("*.tmp"))
             # The window remains usable after cancellation.
