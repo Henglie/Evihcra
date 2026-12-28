@@ -35,7 +35,7 @@
 | LZMA2 | 单字节流上限（`12·n + 1`，末尾 1 B 结束符） | **12n+1** | B | `codec.cpp:387-389` | 定理 8 |
 | XZ | 单字节独立 Stream（12+32+16+32+8+12） | **112** | B/B | `codec.cpp:347` | 定理 9 |
 
-> 渐近比例（消除固定头尾常数后）：DEFLATE 28950%、GZIP 31000%、BZip2 522300%、Bloatli 95987.5%~96250%、LZMA2 1200%、XZ 11200%，详见证明 §2 总览表。
+> 渐近比例（消除固定头尾常数后）：DEFLATE 28950%、GZIP 31000%、BZip2 522300%（单层）、Bloatli 95987.5%~96250%、LZMA2 1200%、XZ 11200%，详见证明 §2 总览表。
 
 ---
 
@@ -97,6 +97,7 @@
   - 前缀 12 B = 6 B 签名 `7z BC AF 27 1C` + 2 B 版本 `00 04` + 4 B 起始头 CRC；
   - 体 20 B = 8 B 下一头部偏移 + 8 B 下一头部长度 + 4 B 头部 CRC。
 - **文件数据 AES-256**：外层 AES coder `{6, 0xF1, 7, 1}`（`archive.cpp:573`）+ 内层压缩 coder；salt 8 B + IV 16 B（`crypto.cpp:261`），CBC 模式，密文按 16 B 对齐（`crypt_size()` 对 7z 走 `align64(n,16)`，`archive.cpp:377-378`）。
+- **BZip2 串联（`--layers k`，7z + BZip2，`k = 1..8`）**：Folder 依次列出 AES（如有）和 `k` 个 `{4, 2, 2}` coder，最外层在前；BindPair 为 `(i, i−1)`，CodersUnPackSize 同序，最后一项是原文件长度。第 `j` 层最大 `S_j = 5223·S_{j−1} + 14`，每多一层 Folder 多 4 B coder + 2 B BindPair + 1 个变长整数（1–9 B）。见证明推论 2。
 - **头部加密（`--encrypt-header`，7z + AES-256）**：`seven_header()`（`archive.cpp:561`）序列化出的真实头部整体经 AES-256-CBC 加密（零填充至 16 B），随后追加明文 EncodedHeader 存根；StartHeader 指向存根，存根用 `pack_pos`/`pack_size` 指回密文，故无密码时 7-Zip 与 py7zr 都读不到文件名。
   - 相对明文头部的总增量 = `align16(H) − H`（0–15 B 填充）+ `51` 固定字节 + 3 个变长整数（`pack_pos`、`pack_size`、`H`，各 1–9 B）；`H` 为真实头部长度。`seven_encoded_header()` / `seven_encrypted_header_size()`（`archive.cpp:678-709`）与 `size_of()`（`archive.cpp:925-931`）共用该公式。
   - 存根固定的 51 B：`0x17`(EncodedHeader) + `0x06`(PackInfo) + `0x09` + `0x00` + `0x07`(UnpackInfo) + `0x0B`(Folder) + `0x00` + `0x0C`(CodersUnPackSize) + `0x0A`(CRC) + `0x01` + CRC 4 B + 两个 `0x00` 结束符 + 两个 `su(1)` + coder 头 `0x24` + 4 B AES ID + `su(26)` + 26 B properties（`{0x53, 0x8F}` + salt 8 + IV 16）。
@@ -131,6 +132,7 @@
 |---|---|
 | DEFLATE 1107 / 2301 / 2316、BZip2 3315 / 6893 / 420+6894·6 | `tests/bounds_proof.py::verify_deflate_identities`、`verify_bzip2_domino_optimality` |
 | 310 / 112 / 12n+1 / 1018 / 5223·n+14 / 7679 / 7700 等端到端尺寸 | `tests/bounds_proof.py` 13 个 `check_case`（真实生成归档并逐字节比对） |
+| 7z 两层 BZip2 串联 `5223·(5223·n+14)+14` 与 Folder 字段 | `tests/bounds_proof.py` 第 10 块 |
 | 本文 JSON 常量块 | `tests/doc_constants_check.py`（公式算术 + 源码正则 + 证明函数） |
 
 本地复现：
@@ -193,7 +195,7 @@ python3 tests/bounds_proof.py --exe build/bloatli/evihcra-cli --report evidence/
     {"id": "seven_aes_salt", "value": 8, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "salt = random_bytes.8.", "formula": null, "note": "7z AES salt"},
     {"id": "seven_aes_iv", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:254", "pattern": "iv = random_bytes.16.", "formula": null, "note": "7z AES CBC IV"},
     {"id": "zip_aes_salt", "value": 16, "unit": "B", "source": "src/core/crypto.cpp:194", "pattern": "salt_len = key_len / 2", "formula": "32//2", "note": "salt = key_len/2；AES-256 key=32 B 故 salt=16 B（128/192 档为 8/12 B）"},
-    {"id": "zip_aes_derived", "value": 66, "unit": "B", "source": "src/core/crypto.cpp:195", "pattern": "derived_len = 2 \\* key_len \\+ 2", "formula": "2*32+2", "note": "PBKDF2 派生长度 = 2*key + 2（AES key + HMAC key + 2 校验）；AES-256 为 66，128/192 为 34/50"},
+    {"id": "zip_aes_derived", "value": 66, "unit": "B", "source": "src/core/crypto.cpp:195", "pattern": "derived_len = static_cast<std::uint32_t>\\(2 \\* key_len \\+ 2\\)", "formula": "2*32+2", "note": "PBKDF2 派生长度 = 2*key + 2（AES key + HMAC key + 2 校验）；AES-256 为 66，128/192 为 34/50"},
     {"id": "zip_aes_verify", "value": 2, "unit": "B", "source": "src/core/crypto.cpp:204", "pattern": "keys.data\\[2 \\* key_len\\]", "formula": null, "note": "派生缓冲末 2 B 校验值，偏移 2*key_len 与 +1"},
     {"id": "zip_aes_hmac_tag", "value": 10, "unit": "B", "source": "src/core/crypto.cpp:243", "pattern": "tag, 10", "formula": null, "note": "HMAC-SHA1 截断标签"},
     {"id": "tar_min_archive", "value": 2048, "unit": "B", "source": "src/core/archive.cpp:741", "pattern": "size = 1024", "formula": "1024+512+512", "note": "双零尾块 + 头 + 对齐数据"},

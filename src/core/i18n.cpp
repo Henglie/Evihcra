@@ -53,6 +53,7 @@ std::string text(const std::string &key, const std::string &language) {
                "  --format zip|7z|gzip|zlib|xz|bz2|tar.bz2|br|tar.br|tar.gz|tar.xz|tar.zlib|docx|xlsx|pptx\n"
                "  --target 300 --tolerance 0.1 | --target-size 10MiB --size-tolerance 0 | --maximize | --pure\n"
                "  --codec deflate|lzma2|bzip2|bloatli\n"
+               "  --layers 1..8 (7z + bzip2 only; chained coders, needs 7-Zip or WinRAR)\n"
                "  Bloatli (.br / .tar.br): -q, --quality 0..11 (default 11)\n"
                "  decompress FILE.br [-o FILE] | test FILE.br\n"
                "  --encryption none|aes128|aes192|aes256|zipcrypto\n"
@@ -233,6 +234,9 @@ std::string text(const std::string &key, const std::string &language) {
         {"header_encryption",
          {"加密文件名目前仅支持 7z + AES-256。",
           "Header encryption currently requires 7z with AES-256."}},
+        {"layers",
+         {"多层串联仅支持 7z + BZip2（--codec bzip2），层数为 1–8。",
+          "Layer chaining requires 7z with BZip2 (--codec bzip2) and 1-8 layers."}},
         {"password_required", {"请提供非空密码。", "A nonempty password is required."}},
         {"unused_password",
          {"提供了密码，但尚未启用加密。", "A password was supplied without enabling encryption."}},

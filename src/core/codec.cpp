@@ -1319,27 +1319,46 @@ Checksums stream_xz(Source &source, std::uint64_t n, const EncodingPlan &plan, S
         throw Error("internal");
     return reader.finish();
 }
-Checksums stream_bzip2(Source &source, std::uint64_t n, const EncodingPlan &plan, Sink &output,
-                       const Control &control) {
-    if (!n) {
-        if (plan.blocks != 0 || plan.packed_size != Bzip2Framing)
+namespace {
+class Bzip2Sink final : public Sink {
+  public:
+    Bzip2Sink(Sink &output, std::uint64_t n, const EncodingPlan &plan, const Control &control)
+        : n_(n), plan_(plan), control_(control), writer_(output) {
+        if (!n) {
+            if (plan.blocks != 0 || plan.packed_size != Bzip2Framing)
+                throw Error("internal");
+        } else if (plan.width < 2 || plan.width > 6 || plan.blocks != n || plan.lower_blocks > n ||
+                   plan.fat_blocks != n - plan.lower_blocks ||
+                   plan.packed_size != bzip2_size(n, plan.width, plan.lower_blocks)) {
             throw Error("internal");
-    } else if (plan.width < 2 || plan.width > 6 || plan.blocks != n || plan.lower_blocks > n ||
-               plan.fat_blocks != n - plan.lower_blocks ||
-               plan.packed_size != bzip2_size(n, plan.width, plan.lower_blocks)) {
-        throw Error("internal");
+        }
+        writer_.put(0x425a6839u, 32); // "BZh9"
     }
-    MsbBitWriter writer(output);
-    Reader reader(source, n, control);
-    writer.put(0x425a6839u, 32); // "BZh9"
-    std::uint32_t combined_crc = 0;
-    const auto &tables = bzip2_tables();
-    for (std::uint64_t i = 0; i < n; ++i) {
-        control.check();
-        if (!reader.available())
+    void write(const std::uint8_t *data, std::size_t size) override {
+        if (size > n_ - done_)
             throw Error("internal");
-        std::uint8_t byte = *reader.data();
-        reader.consume(1);
+        for (; size; --size, ++done_) {
+            control_.check();
+            block(*data++);
+        }
+    }
+    void finish() override {
+        if (done_ != n_)
+            throw Error("internal");
+        writer_.put(0x177245u, 24);
+        writer_.put(0x385090u, 24);
+        writer_.put(combined_crc_, 32);
+        if (writer_.finish() != plan_.packed_size)
+            throw Error("internal");
+    }
+
+  private:
+    void block(std::uint8_t byte) {
+        auto &writer = writer_;
+        auto &combined_crc = combined_crc_;
+        const auto &plan = plan_;
+        const auto &tables = bzip2_tables();
+        const auto i = done_;
         auto block_crc = bzip2_crc32_byte(byte);
         combined_crc = ((combined_crc << 1) | (combined_crc >> 31)) ^ block_crc;
         bool is_lower = i < plan.lower_blocks;
@@ -1385,12 +1404,22 @@ Checksums stream_bzip2(Source &source, std::uint64_t n, const EncodingPlan &plan
             writer.put(tables.even.codes[257].value, tables.even.codes[257].size);
         }
     }
-    writer.put(0x177245u, 24);
-    writer.put(0x385090u, 24);
-    writer.put(combined_crc, 32);
-    auto sums = reader.finish();
-    if (writer.finish() != plan.packed_size)
-        throw Error("internal");
+    std::uint64_t n_, done_ = 0;
+    EncodingPlan plan_;
+    Control control_;
+    MsbBitWriter writer_;
+    std::uint32_t combined_crc_ = 0;
+};
+} // namespace
+std::unique_ptr<Sink> bzip2_sink(Sink &output, std::uint64_t n, const EncodingPlan &plan,
+                                 const Control &control) {
+    return std::make_unique<Bzip2Sink>(output, n, plan, control);
+}
+Checksums stream_bzip2(Source &source, std::uint64_t n, const EncodingPlan &plan, Sink &output,
+                       const Control &control) {
+    auto sink = bzip2_sink(output, n, plan, control);
+    auto sums = stream_copy(source, n, *sink, control);
+    sink->finish();
     return sums;
 }
 Checksums stream_gzip(Source &source, std::uint64_t n, const EncodingPlan &plan, Sink &output,

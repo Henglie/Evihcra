@@ -10,6 +10,8 @@
 - 开发工具：`tools/corpus_gen.py` 用固定内容的夹具生成空文件、Unicode 目录、ZIP64、多流和加密等归档边界样本，支持 smoke / standard / full 三档。清单记录实际尺寸、SHA-256 和独立解码结果；`--fresh` 在子目录中生成新一次结果，`--check` 离线复验，缺少解码器时报告未完成并返回非零。加密样本仍使用随机 salt / IV。
 - 7z 支持加密文件名（Issue #28）：新增 `--encrypt-header`（仅 7z + AES-256，默认关闭，现有输出不变），把序列化头部用独立 salt/IV 的 AES-256-CBC 加密后写入数据流之后，再以 51 字节明文 EncodedHeader 存根（单 AES coder `{6,F1,7,1}`、CodersUnPackSize = 真实头部长度、CRC32 覆盖明文头部）指向它；无密码时成员名不可见，7-Zip 16.02 与 py7zr 1.1.4 双解码验证通过。长度增量闭式可算：`(align16(H) − H) + 51 + varint(pack_pos) + varint(pack_size) + varint(H)`，`--json` 新增 `header_encryption` 字段，`formats` 能力 JSON 声明 `header_encryption: ["7z"]`；Windows / macOS / Android 界面新增「加密文件名」复选框（仅 7z + AES-256 可见），九语言 README 与预算文档同步。
 - 测试：interop 增加头部加密的 7-Zip 独立列举/解压与错误密码拒绝用例；bounds_proof 新增第 9 块头部加密存根逐字段断言（存根布局、pack 位置、对齐长度、长度增量与成员名不泄漏）；doc_constants 同步加密头部常量锚点。
+- 7z 支持多层 BZip2 串联：新增 `--layers 1..8`（仅 7z + BZip2，默认 1，现有输出不变），在一个 Folder 里用 BindPair 串联多个 BZip2 coder，每层把内层的完整码流再编码一遍，上限由 5223 倍变为 `5223^k` 倍（1 字节两层最大约 27.4 MB，三层约 142.9 GB，生成前请先 `plan`）。目标比例/体积、`--pure`、AES-256 与加密文件名均可叠加；写入保持流式。`--json` 新增 `layers`，`formats` 声明 `layers: ["7z"]`。7-Zip 与 WinRAR 可直接还原；Windows 自带的 tar（libarchive）打不开串联归档。
+- 测试：core 覆盖层数边界、逐层尺寸与跨层目标无断档；interop 增加串联的 7-Zip 还原（含 AES 与加密文件名）；bounds_proof 新增第 10 块。
 
 ### 修复
 

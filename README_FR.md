@@ -152,6 +152,7 @@ Si cette expérience un peu absurde vous plaît, le bouton de soutien dans la fe
 ## 📝 Nouveautés
 
 - **À paraître** : 7z avec AES-256 peut aussi chiffrer les noms de fichiers (désactivé par défaut ; option `--encrypt-header` en ligne de commande). Merci à [@siquxhe](https://github.com/siquxhe) pour la [PR nº 35](https://github.com/Henglie/Evihcra/pull/35).
+- **À paraître** : 7z peut enchaîner plusieurs couches BZip2 (1 par défaut ; `--codec bzip2 --layers N` en ligne de commande). La taille est multipliée à chaque couche : vérifiez-la d’abord avec `plan`. Extraction avec 7-Zip ou WinRAR ; le tar fourni avec Windows ne les ouvre pas.
 
 ### 0.1.4
 

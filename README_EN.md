@@ -139,6 +139,7 @@ Run these commands from the application directory:
 .\Evihcra.exe create "documents" -o "documents-10MiB.zip" --target-size 10MiB --size-tolerance 0
 .\Evihcra.exe create "documents" -o "documents.7z" --encryption aes256 --ask-password
 .\Evihcra.exe create "data.bin" -o "maximum.zip" --maximize
+.\Evihcra.exe create "data.bin" -o "layers.7z" --codec bzip2 --layers 2 --pure
 .\Evihcra.exe create "original.docx" -o "larger.docx" --target 300
 ```
 
@@ -172,6 +173,7 @@ The complete package includes [`实验文件/`](实验文件/) (experiment files
 ## 📝 Changes
 
 - **Unreleased**: 7z AES-256 can also encrypt file names (off by default; use `--encrypt-header` in the CLI). Thanks to [@siquxhe](https://github.com/siquxhe) for [PR #35](https://github.com/Henglie/Evihcra/pull/35).
+- **Unreleased**: 7z can chain several BZip2 layers (1 by default; use `--codec bzip2 --layers N` in the CLI). Sizes multiply per layer, so check with `plan` first. Extract with 7-Zip or WinRAR; the tar bundled with Windows cannot open chained archives.
 
 ### 0.1.4
 

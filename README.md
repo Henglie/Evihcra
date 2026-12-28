@@ -162,6 +162,9 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 # 在当前编码模板内最大化
 .\Evihcra.exe create "data.bin" -o "maximum.zip" --maximize
 
+# 7z 内串联两层 BZip2（体积逐层相乘，先用 plan 看大小）
+.\Evihcra.exe create "data.bin" -o "layers.7z" --codec bzip2 --layers 2 --pure
+
 # 重编码 Office 文档，输出仍是可直接打开的 DOCX
 .\Evihcra.exe create "原文.docx" -o "放大.docx" --target 300
 ```
@@ -196,6 +199,7 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 ## 📝 更新日志
 
 - **开发版更新**：7z AES-256 支持一并加密文件名（默认关闭）；CLI 使用 `--encrypt-header`。感谢 [@siquxhe](https://github.com/siquxhe) 贡献 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
+- **开发版更新**：7z 可串联多层 BZip2（默认 1 层）；CLI 使用 `--codec bzip2 --layers N`，体积逐层相乘，请先用 `plan` 查看大小。需用 7-Zip 或 WinRAR 解压，Windows 自带的 tar 打不开。
 
 ### 0.1.4
 

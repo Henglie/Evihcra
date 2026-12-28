@@ -202,7 +202,8 @@ int run(const std::vector<std::string> &args) {
         const std::vector<std::string> valued_options{
             "-o", "--output", "--format", "--quality", "-q", "--level", "--codec",
             "--target", "--tolerance", "--target-size", "--size-tolerance", "--max-blocks",
-            "--max-input-mib", "--max-output-mib", "--encryption", "--mtime", "--lang"};
+            "--max-input-mib", "--max-output-mib", "--encryption", "--mtime", "--lang",
+            "--layers"};
         for (std::size_t i = 2; i < args.size() && args[i] != "--"; ++i) {
             const auto &option = args[i];
             if (option == "--json")
@@ -229,7 +230,7 @@ int run(const std::vector<std::string> &args) {
                          "\"tar.xz\",\"tar.zlib\",\"tar.bz2\",\"br\",\"tar.br\"],"
                          "\"repack\":[\"docx\",\"xlsx\",\"pptx\"],\"encryption\":{\"zip\":[\"aes128\","
                          "\"aes192\",\"aes256\",\"zipcrypto\"],\"7z\":[\"aes256\"]},\"zip64\":true,"
-                         "\"header_encryption\":[\"7z\"],\"bloatli\":{"
+                         "\"header_encryption\":[\"7z\"],\"layers\":[\"7z\"],\"bloatli\":{"
                          "\"quality_min\":0,\"quality_max\":11,\"quality_default\":11,"
                          "\"decode\":[\"br\",\"tar.br\"]},\"research\":[\"rar\"]}\n";
             return 0;
@@ -313,6 +314,8 @@ int run(const std::vector<std::string> &args) {
                 o.encryption = val();
             else if (a == "--encrypt-header")
                 o.encrypt_header = true;
+            else if (a == "--layers")
+                o.layers = unsigned_number(val());
             else if (a == "--mtime" || a.rfind("--mtime=", 0) == 0) {
                 auto v = a.find('=') != std::string::npos ? a.substr(a.find('=') + 1) : val();
                 auto lower = v;

@@ -152,6 +152,7 @@ Bu biraz tuhaf deney hoşunuza gittiyse Hakkında penceresindeki destek düğmes
 ## 📝 Değişiklikler
 
 - **Henüz yayımlanmadı**: 7z AES-256 dosya adlarını da şifreleyebilir (varsayılan olarak kapalı; komut satırında `--encrypt-header` kullanılır). [PR #35](https://github.com/Henglie/Evihcra/pull/35) için [@siquxhe](https://github.com/siquxhe) hesabına teşekkürler.
+- **Henüz yayımlanmadı**: 7z birden çok BZip2 katmanını zincirleyebilir (varsayılan 1; komut satırında `--codec bzip2 --layers N`). Boyut her katmanda çarpıldığı için önce `plan` ile kontrol edin. Açmak için 7-Zip veya WinRAR gerekir; Windows ile gelen tar açamaz.
 
 ### 0.1.4
 

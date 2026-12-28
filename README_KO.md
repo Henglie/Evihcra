@@ -152,6 +152,7 @@ ZIP32의 크기, 오프셋, 항목 수 범위를 넘으면 자동으로 ZIP64를
 ## 📝 변경 사항
 
 - **미출시**: 7z AES-256에서 파일 이름도 암호화할 수 있습니다(기본값은 꺼짐, CLI에서는 `--encrypt-header` 사용). [PR #35](https://github.com/Henglie/Evihcra/pull/35)를 기여한 [@siquxhe](https://github.com/siquxhe)에게 감사드립니다.
+- **미출시**: 7z에서 BZip2를 여러 계층으로 연결할 수 있습니다(기본값 1, CLI에서는 `--codec bzip2 --layers N`). 크기가 계층마다 곱해지므로 먼저 `plan`으로 확인하세요. 7-Zip이나 WinRAR로 풀어야 하며 Windows 기본 tar로는 열 수 없습니다.
 
 ### 0.1.4
 
