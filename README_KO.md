@@ -8,7 +8,7 @@
 
 ## 📥 다운로드
  
-- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- [GitHub Releases · v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal, Android 테스트 패키지. 전체 패키지는 Evihcra 자체로 인코딩하며 앞의 다섯 패키지는 약 **10 MiB**입니다. 3 ABI Android APK 자체가 10 MiB를 초과하므로 Android 전체 패키지는 약 **24 MiB**입니다. `SHA256SUMS.txt`를 제공합니다. [macOS 빌드 상태](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [바이두 넷디스크](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · 추출 코드: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,16 +151,15 @@ ZIP32의 크기, 오프셋, 항목 수 범위를 넘으면 자동으로 ZIP64를
 
 ## 📝 변경 사항
 
-- **미출시**: 7z AES-256에서 파일 이름도 암호화할 수 있습니다(기본값은 꺼짐, CLI에서는 `--encrypt-header` 사용). [PR #35](https://github.com/Henglie/Evihcra/pull/35)를 기여한 [@siquxhe](https://github.com/siquxhe)에게 감사드립니다.
-- **미출시**: 7z에서 BZip2를 여러 계층으로 연결할 수 있습니다(기본값 1, CLI에서는 `--codec bzip2 --layers N`). 크기가 계층마다 곱해지므로 먼저 `plan`으로 확인하세요. 7-Zip이나 WinRAR로 풀어야 하며 Windows 기본 tar로는 열 수 없습니다.
+### 0.1.5
 
-### 0.1.4
+- **추가**: Windows / macOS / Android GUI와 CLI에서 7z AES-256 파일명 암호화를 지원합니다. CLI는 `--encrypt-header`(7z + AES-256 전용, 기본값 꺼짐)를 사용합니다. 암호화 헤더가 varint 경계를 넘을 때 크기를 1바이트 크게 예측하던 문제도 수정했습니다. [PR #35](https://github.com/Henglie/Evihcra/pull/35)의 [@siquxhe](https://github.com/siquxhe)에게 감사드립니다.
+- **추가**: CLI와 세 플랫폼 암호화 선택기에 ZIP AES-128 / AES-192 / AES-256을 제공합니다. ZipCrypto는 보안이 약한 구형 호환 옵션으로 유지하며 CLI에서 경고합니다(JSON은 `security_warnings`). 선택하지 않으면 여전히 암호화하지 않습니다.
+- **추가**: CLI에서 7z 내부 BZip2 다중 계층 연결을 지원합니다. `--codec bzip2 --layers N`에서 `N`은 `1..8`이며 기본값은 기존과 같은 1계층입니다. 크기가 계층마다 곱해지므로 먼저 `plan`으로 확인하세요. 7-Zip 또는 WinRAR로 풀어야 하며 libarchive(Windows 기본 tar 포함)는 다중 계층 연결을 지원하지 않습니다. [PR #39](https://github.com/Henglie/Evihcra/pull/39)의 [@siquxhe](https://github.com/siquxhe)에게 감사드립니다.
+- **수정**: Windows에서 ZIP / 7z를 전환해도 암호화 방식을 유지하며 AES-256이 AES-128로 바뀌지 않습니다. 파일명 암호화 컨트롤 ID, 이전 미리 보기 잔류, 창 높이 때문에 버튼이 가려지는 문제를 수정했습니다.
+- **개발·검증**: 고정된 테스트 입력으로 재현 가능한 경계 테스트 코퍼스를 생성하는 `tools/corpus_gen.py`를 추가했습니다. 크기, SHA-256, 독립 디코딩 결과를 기록하며 암호화 salt / IV는 계속 무작위입니다. CI에서 Google Brotli 버전과 해시를 고정하고 플랫폼별 교차 검증 및 문서 상수 앵커 불일치를 수정했습니다.
 
-- **추가**: DEFLATE 혼합 폭 일반 블록과 15-bit fat block 계획·인코딩(Issue #20). 압축률 상하한 수학 증명 및 검증 스크립트(@0jiyejia0 기여). 비트스트림·컨테이너 예산 요약표와 상수 일관성 테스트(@siquxhe 기여). 번체 중문 README(@0w0d 기여).
-- **개선**: 3개 플랫폼 CI에 독립 디코더 상호운용, 8개 언어 현지화, 회귀, Google Brotli 교차 검증 추가(@siquxhe 기여). ZIP / OPC 입력 호환성 회귀 추가(@takomitkm 기여). 웹 다운스트림 `Evihcra-web` 감사 표기 추가(@xinaovo).
-- **수정**: `README_ZH_TW.md`가 추적되지만 배포 매니페스트에 없어 `tools/distribution.py`가 `.gitignore drift`를 보고하던 문제 수정.
-
-전체 기록은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
+이번 버전의 상세 내용은 [CHANGELOG.md](CHANGELOG.md), 이전 기여 감사 표기는 [개발 안내](CONTRIBUTING.md#贡献者与致谢)를 참고하세요.
 
 
 ## 🌈 커뮤니티
@@ -181,3 +180,4 @@ ZIP32의 크기, 오프셋, 항목 수 범위를 넘으면 자동으로 ZIP64를
 - 작성자: 恒烈 / Henglie / EternalBlaze.
 - [Apache License 2.0](LICENSE) 적용. 내장 구성 요소는 [NOTICE](NOTICE)를 참조하세요.
 - Copyright © 2026 Henglie.
+- **추가**: 출력 폴더 디스크 공간 사전 확인(Issue #40). CLI에 `--space-check warn|strict|off`(기본값 `warn`)를 추가했습니다. `plan`은 JSON으로 공간 상태와 `warnings`만 보고하며 거부하지 않습니다. `create`에서 공간 부족이 확인되면 `warn`은 경고 후 계속 가능(Windows GUI는 대화상자로 확인), `strict`는 생성을 거부하고 `off`는 검사를 건너뜁니다. 조회 실패나 공간 미확인은 차단하지 않으며 공간을 예약하지 않으므로 실제 쓰기 오류는 기존과 같이 처리됩니다. Android 외부 저장 위치(SAF)의 사용 가능 공간은 알 수 없습니다.

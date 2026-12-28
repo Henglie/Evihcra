@@ -20,6 +20,7 @@ using std::min;
 #include <shellapi.h>
 #include <uxtheme.h>
 #include <cmath>
+#include <chrono>
 #include <deque>
 #include <iomanip>
 #include <iterator>
@@ -35,7 +36,11 @@ using std::min;
 
 using namespace evihcra;
 namespace {
-constexpr UINT Completed = WM_APP + 1;
+constexpr UINT Completed = WM_APP + 1, SpaceWarning = WM_APP + 2;
+struct SpacePrompt {
+    SpaceCheck space;
+    std::atomic_int decision{0}; // 0 waiting, 1 continue, -1 cancel
+};
 enum Id {
     Files = 100,
     AddFiles,
@@ -1133,6 +1138,20 @@ void start(bool write) {
                                 app.inputTotal.store(total, std::memory_order_relaxed);
                                 app.inputDone.store(done, std::memory_order_relaxed);
                             }};
+                ctl.space_warning = [](const SpaceCheck &space) {
+                    auto prompt = std::make_shared<SpacePrompt>();
+                    prompt->space = space;
+                    auto message = std::make_unique<std::shared_ptr<SpacePrompt>>(prompt);
+                    if (!PostMessageW(app.window, SpaceWarning, 0,
+                                      reinterpret_cast<LPARAM>(message.get())))
+                        return false;
+                    message.release();
+                    // Never synchronously SendMessage to the UI: close/completion
+                    // can join this worker. Cancellation must break the wait itself.
+                    while (!app.cancelled.load() && prompt->decision.load() == 0)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                    return !app.cancelled.load() && prompt->decision.load() == 1;
+                };
                 result->plan = write ? create_archive(o, ctl) : plan_archive(o, ctl);
             } catch (const Error &e) {
                 result->error = e.key;
@@ -1497,6 +1516,18 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case Completed:
         complete(reinterpret_cast<Result *>(l));
         return 0;
+    case SpaceWarning: {
+        std::unique_ptr<std::shared_ptr<SpacePrompt>> message(
+            reinterpret_cast<std::shared_ptr<SpacePrompt> *>(l));
+        auto &prompt = **message;
+        auto body = wide(space_check_message(prompt.space, app.lang)) + L"\n\n" +
+                    tr("space_check_warning");
+        auto answer = MessageBoxW(app.window, body.c_str(),
+                                  tr("space_check_continue").c_str(),
+                                  MB_YESNO | MB_ICONWARNING | MB_TASKMODAL);
+        prompt.decision.store(answer == IDYES ? 1 : -1);
+        return 0;
+    }
     case WM_TIMER:
         if (w == 1 && app.busy && !app.cancelled.load()) {
             auto done = app.inputDone.load(std::memory_order_relaxed);

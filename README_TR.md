@@ -8,7 +8,7 @@
 
 ## 📥 İndirme
  
-- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- [GitHub Releases · v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal ve Android test paketi. Tam paketleri Evihcra’nın kendisi kodlar: ilk beşi yaklaşık **10 MiB**. Üç ABI içeren Android APK zaten 10 MiB’ı aştığından tam Android paketi yaklaşık **24 MiB** olur. `SHA256SUMS.txt` eklenir. [macOS derleme durumu](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Erişim kodu: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,16 +151,15 @@ Bu biraz tuhaf deney hoşunuza gittiyse Hakkında penceresindeki destek düğmes
 
 ## 📝 Değişiklikler
 
-- **Henüz yayımlanmadı**: 7z AES-256 dosya adlarını da şifreleyebilir (varsayılan olarak kapalı; komut satırında `--encrypt-header` kullanılır). [PR #35](https://github.com/Henglie/Evihcra/pull/35) için [@siquxhe](https://github.com/siquxhe) hesabına teşekkürler.
-- **Henüz yayımlanmadı**: 7z birden çok BZip2 katmanını zincirleyebilir (varsayılan 1; komut satırında `--codec bzip2 --layers N`). Boyut her katmanda çarpıldığı için önce `plan` ile kontrol edin. Açmak için 7-Zip veya WinRAR gerekir; Windows ile gelen tar açamaz.
+### 0.1.5
 
-### 0.1.4
+- **Yeni**: Windows / macOS / Android arayüzlerinde ve CLI `--encrypt-header` ile 7z AES-256 dosya adı şifrelemesi (yalnızca 7z + AES-256, varsayılan kapalı). Şifreli başlık varint sınırını geçtiğinde oluşan bir baytlık boyut tahmini farkı da düzeltildi. [PR #35](https://github.com/Henglie/Evihcra/pull/35) için [@siquxhe](https://github.com/siquxhe)’ye teşekkürler.
+- **Yeni**: CLI ve üç platformun şifreleme seçicilerinde ZIP AES-128 / AES-192 / AES-256 seçenekleri. ZipCrypto, CLI güvenlik uyarısıyla eski ve zayıf bir uyumluluk seçeneği olarak korunur (JSON’da `security_warnings`). Seçilmediğinde şifreleme yine kapalıdır.
+- **Yeni**: CLI ile 7z içinde BZip2 katmanlarını zincirleme: `--codec bzip2 --layers N`; `N` aralığı `1..8`, varsayılan yine 1 katmandır. Boyut her katmanda çarpılır; önce `plan` kullanın. Açmak için 7-Zip veya WinRAR gerekir. Windows ile gelen tar dâhil libarchive çok katmanlı zincirleri desteklemez. [PR #39](https://github.com/Henglie/Evihcra/pull/39) için [@siquxhe](https://github.com/siquxhe)’ye teşekkürler.
+- **Düzeltme**: Windows, ZIP / 7z geçişinde AES-256’yı AES-128’e çevirmek yerine şifreleme yöntemini korur. Dosya adı şifreleme denetimi kimlikleri, eski önizlemelerin kalması ve pencere yüksekliği nedeniyle gizlenen düğmeler düzeltildi.
+- **Geliştirme ve doğrulama**: Sabit girdilerden tekrarlanabilir sınır durumu derlemleri üreten `tools/corpus_gen.py` eklendi; boyut, SHA-256 ve bağımsız çözme sonuçlarını kaydeder. Şifreleme salt / IV değerleri rastgele kalır. CI, Google Brotli sürümünü ve karmasını sabitler; platformlar arası kontroller ile belgelerdeki sabit referans noktalarının kayması düzeltildi.
 
-- **Yeni**: Karışık genişlikli normal DEFLATE blokları ile 15-bit fat block planlama ve kodlama (Issue #20); sıkıştırma oranı alt/üst sınırlarının matematiksel kanıtı ve doğrulama betiği (@0jiyejia0’ya teşekkürler); bit akışı ve kapsayıcı bütçesi hızlı başvuru tablosu ile sabit tutarlılık testi (@siquxhe’ye teşekkürler); Geleneksel Çince README (@0w0d’ye teşekkürler).
-- **İyileştirme**: Üç platformlu CI artık bağımsız çözücü birlikte çalışabilirliği, sekiz dilli yerelleştirmeyi, regresyonları ve Google Brotli çapraz doğrulamasını çalıştırıyor (@siquxhe’ye teşekkürler); ZIP / OPC girdi uyumluluğu regresyonları eklendi (@takomitkm’ye teşekkürler); web alt projesi `Evihcra-web` teşekkürü eklendi (@xinaovo).
-- **Düzeltme**: `README_ZH_TW.md` izleniyordu ancak dağıtım bildiriminde kayıtlı değildi; bu da `tools/distribution.py` aracının `.gitignore drift` bildirmesine yol açıyordu.
-
-Tam sürüm geçmişi için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+Bu sürümün ayrıntıları [CHANGELOG.md](CHANGELOG.md), önceki katkılar ise [teşekkürler bölümündedir](CONTRIBUTING.md#贡献者与致谢).
 
 
 ## 🌈 Topluluk
@@ -181,3 +180,4 @@ Tam sürüm geçmişi için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
 - Yazar: 恒烈 / Henglie / EternalBlaze.
 - [Apache License 2.0](LICENSE) lisanslıdır; gömülü bileşenler [NOTICE](NOTICE) içinde listelenir.
 - Copyright © 2026 Henglie.
+- **Yeni**: Çıktı klasörü için disk alanı ön kontrolü (Issue #40). CLI’ye `--space-check warn|strict|off` eklendi (varsayılan `warn`). `plan` yalnızca JSON’da alan durumunu ve `warnings` listesini bildirir, asla reddetmez; bilinen yetersiz alanda `create` sırasında `warn` uyarıdan sonra devam etmeye izin verir (Windows arayüzünde ileti kutusuyla onay alır), `strict` oluşturmayı reddeder, `off` denetimi kapatır. Sorgu hatası veya bilinmeyen alan engellemez, alan ayrılmaz ve gerçek yazma hataları eskisi gibi görünür; Android harici SAF konumlarında kullanılabilir alan bilinmez.

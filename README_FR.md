@@ -8,7 +8,7 @@
 
 ## 📥 Téléchargement
 
-- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- [GitHub Releases · v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64, CLI Linux x64, macOS Universal et paquet de test Android. Evihcra encode lui-même les paquets complets : environ **10 MiB** pour les cinq premiers. L’APK Android à trois ABI dépasse déjà 10 MiB ; son paquet complet fait donc environ **24 MiB**. Fichier `SHA256SUMS.txt` fourni. [État de la compilation macOS](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Code d’accès : `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,16 +151,15 @@ Si cette expérience un peu absurde vous plaît, le bouton de soutien dans la fe
 
 ## 📝 Nouveautés
 
-- **À paraître** : 7z avec AES-256 peut aussi chiffrer les noms de fichiers (désactivé par défaut ; option `--encrypt-header` en ligne de commande). Merci à [@siquxhe](https://github.com/siquxhe) pour la [PR nº 35](https://github.com/Henglie/Evihcra/pull/35).
-- **À paraître** : 7z peut enchaîner plusieurs couches BZip2 (1 par défaut ; `--codec bzip2 --layers N` en ligne de commande). La taille est multipliée à chaque couche : vérifiez-la d’abord avec `plan`. Extraction avec 7-Zip ou WinRAR ; le tar fourni avec Windows ne les ouvre pas.
+### 0.1.5
 
-### 0.1.4
+- **Ajout** : chiffrement des noms en 7z AES-256 dans les interfaces Windows / macOS / Android et avec `--encrypt-header` en CLI (7z + AES-256 uniquement, désactivé par défaut). Correction de l’écart d’un octet dans l’estimation lorsque l’en-tête chiffré franchit une limite de varint. Merci à [@siquxhe](https://github.com/siquxhe) pour la [PR nº 35](https://github.com/Henglie/Evihcra/pull/35).
+- **Ajout** : ZIP AES-128 / AES-192 / AES-256 dans la CLI et les trois sélecteurs de chiffrement. ZipCrypto reste une option ancienne et faible, signalée par un avertissement en CLI (`security_warnings` en JSON). Sans sélection, le chiffrement reste désactivé.
+- **Ajout** : couches BZip2 enchaînées dans 7z via la CLI : `--codec bzip2 --layers N`, avec `N` dans `1..8` et toujours 1 par défaut. La taille est multipliée à chaque couche : utilisez d’abord `plan`. Extraction avec 7-Zip ou WinRAR ; libarchive, dont le tar fourni avec Windows, ne prend pas en charge ces chaînes multicouches. Merci à [@siquxhe](https://github.com/siquxhe) pour la [PR nº 39](https://github.com/Henglie/Evihcra/pull/39).
+- **Corrections** : Windows conserve la méthode de chiffrement lors du passage ZIP / 7z au lieu de remplacer AES-256 par AES-128. Correction des identifiants du contrôle de chiffrement des noms, des aperçus périmés et des boutons masqués par la hauteur de fenêtre.
+- **Développement et vérification** : ajout de `tools/corpus_gen.py` pour créer des corpus de cas limites reproductibles à partir de données fixes, avec tailles, SHA-256 et décodage indépendant. Les sels et IV de chiffrement restent aléatoires. La CI fixe la version et le hachage de Google Brotli et corrige les vérifications multiplateformes et la dérive des ancres de constantes documentaires.
 
-- **Ajouts** : blocs DEFLATE ordinaires à largeurs mixtes avec planification et encodage de blocs fat 15 bits (issue nº 20) ; preuve mathématique des bornes de taux de compression et script de vérification (merci à @0jiyejia0) ; aide-mémoire des budgets de flux binaire et de conteneur avec test de cohérence des constantes (merci à @siquxhe) ; README en chinois traditionnel (merci à @0w0d).
-- **Améliorations** : la CI triple plateforme exécute désormais l’interopérabilité avec décodeurs indépendants, la localisation en huit langues, les régressions et la contre-vérification Google Brotli (merci à @siquxhe) ; ajout de régressions de compatibilité d’entrée ZIP / OPC (merci à @takomitkm) ; ajout du projet aval web `Evihcra-web` aux remerciements (@xinaovo).
-- **Corrections** : `README_ZH_TW.md` était suivi mais absent du manifeste de distribution, ce qui faisait échouer `tools/distribution.py` avec `.gitignore drift`.
-
-Historique complet dans [CHANGELOG.md](CHANGELOG.md).
+Détails de cette version dans [CHANGELOG.md](CHANGELOG.md) ; contributions antérieures dans les [remerciements](CONTRIBUTING.md#贡献者与致谢).
 
 
 ## 🌈 Communauté
@@ -181,3 +180,4 @@ Historique complet dans [CHANGELOG.md](CHANGELOG.md).
 - Auteur : 恒烈 / Henglie / EternalBlaze.
 - Sous [Apache License 2.0](LICENSE) ; composants intégrés dans [NOTICE](NOTICE).
 - Copyright © 2026 Henglie.
+- **Ajout** : vérification préalable de l’espace disque du dossier de sortie (Issue #40). CLI `--space-check warn|strict|off` (par défaut `warn`). `plan` signale uniquement l’état et `warnings` en JSON sans jamais refuser ; lors d’un `create` avec espace insuffisant connu, `warn` avertit et permet de continuer (confirmation par boîte de dialogue dans l’interface Windows), `strict` refuse la création et `off` désactive la vérification. Un échec de requête ou un espace inconnu ne bloque pas, l’espace n’est pas réservé et les vraies erreurs d’écriture sont conservées ; l’espace disponible des destinations SAF externes sous Android est inconnu.

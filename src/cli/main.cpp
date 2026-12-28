@@ -203,7 +203,7 @@ int run(const std::vector<std::string> &args) {
             "-o", "--output", "--format", "--quality", "-q", "--level", "--codec",
             "--target", "--tolerance", "--target-size", "--size-tolerance", "--max-blocks",
             "--max-input-mib", "--max-output-mib", "--encryption", "--mtime", "--lang",
-            "--layers"};
+            "--layers", "--space-check"};
         for (std::size_t i = 2; i < args.size() && args[i] != "--"; ++i) {
             const auto &option = args[i];
             if (option == "--json")
@@ -316,6 +316,8 @@ int run(const std::vector<std::string> &args) {
                 o.encrypt_header = true;
             else if (a == "--layers")
                 o.layers = unsigned_number(val());
+            else if (a == "--space-check" || a.rfind("--space-check=", 0) == 0)
+                o.space_check = a == "--space-check" ? val() : a.substr(a.find('=') + 1);
             else if (a == "--mtime" || a.rfind("--mtime=", 0) == 0) {
                 auto v = a.find('=') != std::string::npos ? a.substr(a.find('=') + 1) : val();
                 auto lower = v;
@@ -385,7 +387,14 @@ int run(const std::vector<std::string> &args) {
         if (ask || piped)
             o.password = read_password(ask, lang);
         Control ctl{&cancelled, {}};
+        ctl.space_warning = [&](const SpaceCheck &space) {
+            if (!json)
+                std::cerr << space_check_message(space, lang) << '\n' << std::flush;
+            return true; // CLI warn is noninteractive; strict is the opt-in refusal.
+        };
         auto result = command == "plan" ? plan_archive(o, ctl) : create_archive(o, ctl);
+        if (!json && command == "plan" && result.space_check.status == "insufficient")
+            std::cerr << space_check_message(result.space_check, lang) << '\n';
         std::fill(o.password.begin(), o.password.end(), '\0');
         if (!json && o.encryption == "zipcrypto")
             std::cerr << text("zipcrypto_warning", lang) << '\n';
@@ -408,12 +417,17 @@ int run(const std::vector<std::string> &args) {
         }
         return 0;
     } catch (const Error &e) {
-        if (json)
+        const auto message = e.space_check ? space_check_message(*e.space_check, lang)
+                                           : text(e.key, lang);
+        if (json) {
             std::cerr << "{\"ok\":false,\"error\":\"" << e.key << "\",\"message\":\""
-                      << json_escape(text(e.key, lang)) << "\",\"detail\":\""
-                      << json_escape(e.what() == e.key ? "" : e.what()) << "\"}\n";
-        else
-            std::cerr << text(e.key, lang) << " " << (e.what() == e.key ? "" : e.what()) << '\n';
+                      << json_escape(message) << "\",\"detail\":\""
+                      << json_escape(e.what() == e.key ? "" : e.what()) << "\"";
+            if (e.space_check)
+                std::cerr << ",\"space_check\":" << space_check_json(*e.space_check);
+            std::cerr << "}\n";
+        } else
+            std::cerr << message << " " << (e.what() == e.key ? "" : e.what()) << '\n';
         return e.key == "cancelled" ? 130 : 2;
     } catch (const std::exception &e) {
         if (json)

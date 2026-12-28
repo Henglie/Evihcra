@@ -11,10 +11,20 @@
 namespace evihcra {
 using Bytes = std::vector<std::uint8_t>;
 namespace fs = std::filesystem;
+struct SpaceCheck {
+    std::string mode = "warn";
+    std::string status = "unknown"; // off | unknown | sufficient | insufficient
+    std::uint64_t required_bytes = 0;
+    std::optional<std::uint64_t> available_bytes;
+    fs::path directory;
+};
 struct Error : std::runtime_error {
     std::string key;
-    explicit Error(std::string code, std::string detail = {})
-        : std::runtime_error(detail.empty() ? code : detail), key(std::move(code)) {}
+    std::optional<SpaceCheck> space_check;
+    explicit Error(std::string code, std::string detail = {},
+                   std::optional<SpaceCheck> space = {})
+        : std::runtime_error(detail.empty() ? code : detail), key(std::move(code)),
+          space_check(std::move(space)) {}
 };
 struct Options {
     std::vector<fs::path> inputs;
@@ -48,6 +58,8 @@ struct Options {
     // with --target). Set size_tolerance to -1 for the nearest representable size.
     std::optional<std::uint64_t> target_size;
     std::int64_t size_tolerance = -1;
+    // warn (default), strict (create only), or off. Unknown space never blocks.
+    std::string space_check = "warn";
 };
 struct Member {
     fs::path path;
@@ -101,10 +113,17 @@ struct Plan {
     bool repacked_document = false;
     std::int64_t archive_mtime_unix = 0;
     std::int64_t size_error = 0; // signed archive_size - *target_size when targeting size
+    SpaceCheck space_check;
 };
 struct Control {
     std::atomic_bool *cancelled = nullptr;
     std::function<void(std::uint64_t, std::uint64_t)> progress;
+    // Optional host filesystem adapter; defaults to fs::space(directory, error).
+    std::function<fs::space_info(const fs::path &, std::error_code &)> query_space;
+    // Called only before create opens its temporary output, on known low space
+    // in warn mode. Return false to cancel. Hosts marshal UI to their main thread.
+    // Without a callback warn mode continues; plan exposes the report but never prompts.
+    std::function<bool(const SpaceCheck &)> space_warning;
     void check() const;
 };
 struct DecodeResult {
@@ -149,6 +168,8 @@ std::string language_from_locale(const std::string &locale_tag);
 std::string language_name(const std::string &);
 std::string json_escape(const std::string &);
 std::string plan_json(const Plan &, const Options &, bool written);
+std::string space_check_json(const SpaceCheck &);
+std::string space_check_message(const SpaceCheck &, const std::string &language = "zh");
 std::string current_local_time_string();
 std::string utf8(const fs::path &);
 } // namespace evihcra

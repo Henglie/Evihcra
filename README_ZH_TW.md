@@ -8,7 +8,7 @@
 
 ## 📥 下載
 
-- GitHub Releases：[v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- GitHub Releases：[v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android 測試版；完整版均由 Evihcra 自己編碼，前五份檔案大小約 **10 MiB**。Android 三架構 APK 本身超過 10 MiB，完整檔案約 **24 MiB**；附 `SHA256SUMS.txt`。建置狀態見 [Actions](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。
 - 百度網盤下載：[https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000)
 - 夸克網盤下載：[https://pan.quark.cn/s/886145399d4d](https://pan.quark.cn/s/886145399d4d)
@@ -198,16 +198,15 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 檔�
 
 ## 📝 更新紀錄
 
-- **開發版更新**：7z AES-256 支援一併加密檔名（預設關閉）；CLI 使用 `--encrypt-header`。感謝 [@siquxhe](https://github.com/siquxhe) 貢獻 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
-- **開發版更新**：7z 可串聯多層 BZip2（預設 1 層）；CLI 使用 `--codec bzip2 --layers N`，體積逐層相乘，請先用 `plan` 查看大小。需用 7-Zip 或 WinRAR 解壓縮，Windows 內建的 tar 無法開啟。
+### 0.1.5
 
-### 0.1.4
+- **新增**：7z AES-256 支援加密檔名，Windows / macOS / Android 介面皆可勾選；CLI 使用 `--encrypt-header`（僅 7z + AES-256，預設關閉）。修正加密標頭跨 varint 邊界時多預估 1 位元組的問題。感謝 [@siquxhe](https://github.com/siquxhe) 貢獻 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
+- **新增**：ZIP 提供 AES-128 / AES-192 / AES-256 三種選擇，CLI 與三端加密選單同步；ZipCrypto 保留為較弱的舊式相容選項，CLI 會顯示安全警告（JSON 為 `security_warnings`）。未選擇加密時仍不加密。
+- **新增**：CLI 支援在 7z 內串聯多層 BZip2：`--codec bzip2 --layers N`，`N` 為 `1..8`，預設仍為 1 層。體積逐層相乘，請先用 `plan` 查看；需用 7-Zip 或 WinRAR 解壓縮，libarchive（包括 Windows 內建的 tar）不支援串聯壓縮檔。感謝 [@siquxhe](https://github.com/siquxhe) 貢獻 [PR #39](https://github.com/Henglie/Evihcra/pull/39)。
+- **修正**：Windows 切換 ZIP / 7z 時依加密方式保留選擇，不再將 AES-256 切成 AES-128；修正加密檔名控制項 ID、舊預覽未清除及視窗高度遮住按鈕的問題。
+- **開發與驗證**：新增 `tools/corpus_gen.py`，以固定內容的測試資料產生可重現的壓縮檔邊界語料，並記錄大小、SHA-256 和獨立解碼結果；加密鹽與 IV 仍隨機。CI 固定 Google Brotli 版本及雜湊，修正跨平台 Brotli 驗證與文件常數錨點漂移。
 
-- **新增**：支援 DEFLATE 混合寬度普通區塊與 15-bit fat block 規劃及編碼（Issue #20）；新增壓縮率上下限數學證明與驗證腳本（感謝 @0jiyejia0）；新增位元流與容器預算速查表及常數一致性測試（感謝 @siquxhe）；新增繁體中文 README（感謝 @0w0d）。
-- **最佳化**：三平台 CI 接入獨立解碼器互通、八語言在地化、回歸與 Google Brotli 交叉驗證（感謝 @siquxhe）；補充 ZIP / OPC 輸入相容性回歸（感謝 @takomitkm）；增補網頁版下游 `Evihcra-web` 致謝（@xinaovo）。
-- **修正**：修正 `README_ZH_TW.md` 未登記進發行清單導致 `tools/distribution.py` 報 `.gitignore drift` 的問題。
-
-完整歷史見 [CHANGELOG.md](CHANGELOG.md)。
+本版詳細紀錄見 [CHANGELOG.md](CHANGELOG.md)；歷來貢獻致謝見 [開發說明](CONTRIBUTING.md#贡献者与致谢)。
 
 
 ## 🌈 Community
@@ -228,3 +227,4 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 檔�
 - 作者：恒烈 / Henglie / EternalBlaze。
 - 本專案採用 [Apache License 2.0](LICENSE) 授權；內建開源元件見 [NOTICE](NOTICE)。
 - Copyright © 2026 Henglie.
+- **新增**：輸出目錄磁碟空間預檢查（Issue #40）：CLI 提供 `--space-check warn|strict|off`（預設 `warn`）。`plan` 只在 JSON 回報空間狀態與 `warnings`，不拒絕；`create` 在已知空間不足時，`warn` 警告後可繼續（Windows 介面彈窗確認），`strict` 拒絕產生，`off` 關閉檢查。查詢失敗或空間未知不阻塞，不預留空間，真實寫入錯誤仍照原樣處理；Android 外部儲存位置（SAF）的可用空間未知。

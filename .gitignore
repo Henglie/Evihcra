@@ -79,6 +79,7 @@
 !/tests/regression_011.py
 !/tests/regressions.py
 !/tests/sevenzip_header.py
+!/tests/space_check.py
 !/tests/streaming_limits.py
 !/third_party/checksums.json
 !/tools/build-android.ps1
@@ -87,6 +88,7 @@
 !/tools/corpus_gen.py
 !/tools/distribution.py
 !/tools/generate_icon.py
+!/tools/package_linux.py
 !/tools/package_macos.py
 !/介绍文章.md
 !/实验文件/demo-300.zip

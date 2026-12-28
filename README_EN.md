@@ -8,14 +8,14 @@
 
 ## 📥 Download 
 
-- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- [GitHub Releases · v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64, Linux x64 CLI, macOS Universal and an Android test package. Evihcra encodes the complete packages itself: about **10 MiB** for the first five. The three-ABI Android APK already exceeds 10 MiB, so its complete package is about **24 MiB**. Includes `SHA256SUMS.txt`. [macOS build status](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml).
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · Access code: `0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
 
 <p align="center"><img src="docs/images/main-en.png" width="96%" alt="Evihcra creates a ZIP archive at a target ratio of 300%" /></p>
 
-**Version 0.1.4** · [Henglie/Evihcra](https://github.com/Henglie/Evihcra)
+**Version 0.1.5** · [Henglie/Evihcra](https://github.com/Henglie/Evihcra)
 
 ## ✨ What it does
 
@@ -172,16 +172,15 @@ The complete package includes [`实验文件/`](实验文件/) (experiment files
 
 ## 📝 Changes
 
-- **Unreleased**: 7z AES-256 can also encrypt file names (off by default; use `--encrypt-header` in the CLI). Thanks to [@siquxhe](https://github.com/siquxhe) for [PR #35](https://github.com/Henglie/Evihcra/pull/35).
-- **Unreleased**: 7z can chain several BZip2 layers (1 by default; use `--codec bzip2 --layers N` in the CLI). Sizes multiply per layer, so check with `plan` first. Extract with 7-Zip or WinRAR; the tar bundled with Windows cannot open chained archives.
+### 0.1.5
 
-### 0.1.4
+- **Added**: Encrypted filenames for 7z AES-256 in the Windows / macOS / Android GUIs and CLI `--encrypt-header` (7z + AES-256 only, off by default). Fixed the one-byte planning mismatch when an encrypted header crosses a varint boundary. Thanks to [@siquxhe](https://github.com/siquxhe) for [PR #35](https://github.com/Henglie/Evihcra/pull/35).
+- **Added**: ZIP AES-128 / AES-192 / AES-256 tiers in the CLI and all three encryption selectors. ZipCrypto remains a weak legacy option with a CLI security warning (`security_warnings` in JSON). Encryption is still off unless selected.
+- **Added**: Chained BZip2 layers inside 7z through CLI `--codec bzip2 --layers N`, where `N` is `1..8`; the default remains 1. Sizes multiply per layer, so check with `plan` first. Extract with 7-Zip or WinRAR; libarchive, including the tar bundled with Windows, does not support chained archives. Thanks to [@siquxhe](https://github.com/siquxhe) for [PR #39](https://github.com/Henglie/Evihcra/pull/39).
+- **Fixed**: Windows preserves the encryption method when switching ZIP / 7z instead of changing AES-256 to AES-128. Fixed filename-encryption control IDs, stale previews and buttons hidden by the window height.
+- **Development and checks**: Added `tools/corpus_gen.py` for reproducible archive-boundary corpora from fixed fixtures, recording sizes, SHA-256 and independent decoding results; encryption salts and IVs remain random. CI pins Google Brotli by version and hash and fixes cross-platform Brotli checks and documentation constant-anchor drift.
 
-- **Added**: DEFLATE mixed-width regular blocks with 15-bit fat block planning and encoding (issue #20); compression-ratio bounds proof and verification script (thanks to @0jiyejia0); bitstream and container budget reference with a constant-consistency test (thanks to @siquxhe); Traditional Chinese README (thanks to @0w0d).
-- **Improved**: Three-platform CI now runs independent-decoder interop, eight-language localization, regressions and Google Brotli cross-checks (thanks to @siquxhe); added ZIP / OPC input compatibility regressions (thanks to @takomitkm); added the `Evihcra-web` downstream acknowledgement (@xinaovo).
-- **Fixed**: `README_ZH_TW.md` was tracked but missing from the distribution manifest, which made `tools/distribution.py` report `.gitignore drift`.
-
-See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+See [CHANGELOG.md](CHANGELOG.md) for this release's details and the [contributor acknowledgements](CONTRIBUTING.md#贡献者与致谢) for earlier contributions.
 
 
 ## 🌈 Community
@@ -202,3 +201,4 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 - Author: Henglie / EternalBlaze.
 - Licensed under [Apache License 2.0](LICENSE); embedded components are listed in [NOTICE](NOTICE).
 - Copyright © 2026 Henglie.
+- **Added**: Output-directory disk space preflight (Issue #40). CLI `--space-check warn|strict|off` (default `warn`). `plan` only reports the space status and `warnings` in JSON and never refuses; on known insufficient space at `create`, `warn` warns and allows continuation (Windows GUI confirms in a dialog), `strict` refuses to create, and `off` disables the check. Failed or unknown queries never block, space is not reserved, real write errors still surface as before, and available space at Android external SAF destinations is unknown.

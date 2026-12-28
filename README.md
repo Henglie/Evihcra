@@ -1,4 +1,4 @@
-<p align="center"><b>简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><b>简体中文</b> · <a href="README_ZH_TW.md">繁體中文</a> · <a href="README_JA.md">日本語</a> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="不压缩包图标" /></p>
 
@@ -8,7 +8,7 @@
  
 ## 📥 下载
 
-- GitHub Releases：[v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- GitHub Releases：[v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android 测试包；完整包均由 Evihcra 自己编码，前五包约 **10 MiB**。Android 三架构 APK 本身超过 10 MiB，完整包约 **24 MiB**；附 `SHA256SUMS.txt`。构建状态见 [Actions](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。
 - 百度网盘下载：[https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000)
 - 夸克网盘下载：[https://pan.quark.cn/s/886145399d4d](https://pan.quark.cn/s/886145399d4d)
@@ -198,16 +198,15 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 
 ## 📝 更新日志
 
-- **开发版更新**：7z AES-256 支持一并加密文件名（默认关闭）；CLI 使用 `--encrypt-header`。感谢 [@siquxhe](https://github.com/siquxhe) 贡献 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
-- **开发版更新**：7z 可串联多层 BZip2（默认 1 层）；CLI 使用 `--codec bzip2 --layers N`，体积逐层相乘，请先用 `plan` 查看大小。需用 7-Zip 或 WinRAR 解压，Windows 自带的 tar 打不开。
+### 0.1.5
 
-### 0.1.4
+- **新增**：7z AES-256 支持加密文件名，Windows / macOS / Android 界面均可勾选；CLI 使用 `--encrypt-header`（仅 7z + AES-256，默认关闭）。修复加密头跨 varint 边界时预估多 1 字节的问题。感谢 [@siquxhe](https://github.com/siquxhe) 贡献 [PR #35](https://github.com/Henglie/Evihcra/pull/35)。
+- **新增**：ZIP 提供 AES-128 / AES-192 / AES-256 三档，CLI 与三端加密选择器同步；ZipCrypto 保留为弱旧式兼容选项，CLI 会给出安全警告（JSON 为 `security_warnings`）。未选择加密时仍不加密。
+- **新增**：CLI 支持 7z 内串联多层 BZip2：`--codec bzip2 --layers N`，`N` 为 `1..8`，默认仍为 1 层。体积逐层相乘，请先用 `plan` 查看；需用 7-Zip 或 WinRAR 解压，libarchive（包括 Windows 自带的 tar）不支持串联归档。感谢 [@siquxhe](https://github.com/siquxhe) 贡献 [PR #39](https://github.com/Henglie/Evihcra/pull/39)。
+- **修复**：Windows 切换 ZIP / 7z 时按加密方式保留选择，不再把 AES-256 切成 AES-128；修复加密文件名控件 ID、旧预览未清除及窗口高度遮挡按钮的问题。
+- **开发与验证**：新增 `tools/corpus_gen.py`，用固定内容夹具生成可复现的归档边界测试语料并记录尺寸、SHA-256 和独立解码结果；加密盐与 IV 仍随机。CI 固定 Google Brotli 版本及哈希，修复跨平台 Brotli 校验与文档常量锚点漂移。
 
-- **新增**：支持 DEFLATE 混合宽度普通块与 15-bit fat block 规划及编码（Issue #20）；新增压缩率上下限数学证明与验证脚本（感谢 @0jiyejia0）；新增位流与容器预算速查表及常量一致性测试（感谢 @siquxhe）；新增繁体中文 README（感谢 @0w0d）。
-- **优化**：三平台 CI 接入独立解码器互通、八语言本地化、回归与 Google Brotli 交叉校验（感谢 @siquxhe）；补充 ZIP / OPC 输入兼容性回归（感谢 @takomitkm）；增补网页版下游 `Evihcra-web` 致谢（@xinaovo）。
-- **修复**：修复 `README_ZH_TW.md` 未登记进发行清单导致 `tools/distribution.py` 报 `.gitignore drift` 的问题。
-
-完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+本版详细记录见 [CHANGELOG.md](CHANGELOG.md)；历次贡献致谢见 [开发说明](CONTRIBUTING.md#贡献者与致谢)。
 
 
 ## 🌈 Community
@@ -228,3 +227,4 @@ macOS 使用 AppKit 原生 `.app`，Intel / Apple Silicon 共用 Universal 包�
 - 作者：恒烈 / Henglie / EternalBlaze。
 - 项目采用 [Apache License 2.0](LICENSE)；内置开源组件见 [NOTICE](NOTICE)。
 - Copyright © 2026 Henglie.
+- **新增**：输出目录磁盘空间预检查（Issue #40）：CLI 提供 `--space-check warn|strict|off`（默认 `warn`）。`plan` 只报告空间状态与 `warnings`，不拒绝；`create` 在已知空间不足时，`warn` 警告后可继续（Windows 界面弹窗确认），`strict` 拒绝生成，`off` 关闭检查。查询失败或空间未知不阻塞，不预留空间，真实写入错误仍按原样处理；Android 外部保存位置（SAF）的可用空间未知。

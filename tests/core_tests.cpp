@@ -631,6 +631,79 @@ int main() {
             check(rejected, "Invalid custom modification time is rejected");
         }
         check(json_escape("a\n\"\\") == "a\\u000a\\\"\\\\", "JSON escaping");
+        {
+            // Output-volume space preflight: injected host adapter keeps the
+            // test independent of real disk capacity and file system providers.
+            Options o;
+            o.inputs = {source};
+            o.output = directory / "space-unknown.zip";
+            Control unknown;
+            unknown.query_space = [](const fs::path &, std::error_code &error) {
+                error = std::make_error_code(std::errc::no_such_file_or_directory);
+                return fs::space_info{0, 0, static_cast<std::uintmax_t>(-1)};
+            };
+            auto plan = plan_archive(o, unknown);
+            check(plan.space_check.status == "unknown" && !plan.space_check.available_bytes,
+                  "Unknown space leaves plan advisory");
+            check(plan_json(plan, o, false).find("\"space_check\":{") != std::string::npos,
+                  "Plan JSON exposes space check");
+            create_archive(o, unknown);
+            check(fs::exists(o.output), "Unknown space does not block create");
+
+            Control low;
+            low.query_space = [](const fs::path &, std::error_code &error) {
+                error.clear();
+                return fs::space_info{4096, 128, 128};
+            };
+            o.space_check = "strict";
+            o.output = directory / "space-strict.zip";
+            auto tight = plan_archive(o, low);
+            check(tight.space_check.status == "insufficient" &&
+                      tight.space_check.required_bytes == tight.archive_size &&
+                      tight.space_check.available_bytes == 128,
+                  "Strict plan reports insufficient space without refusing");
+            check(plan_json(tight, o, false).find("\"insufficient_space\"") != std::string::npos,
+                  "Plan JSON warns about insufficient space");
+            std::string message = space_check_message(tight.space_check, "en");
+            check(message.find(std::to_string(tight.archive_size)) != std::string::npos &&
+                      message.find("128") != std::string::npos &&
+                      message.find('{') == std::string::npos,
+                  "Space check message substitutes required and available bytes");
+            bool reported = false;
+            try {
+                create_archive(o, low);
+            } catch (const Error &error) {
+                reported = error.key == "insufficient_space" && error.space_check &&
+                           error.space_check->status == "insufficient";
+            }
+            check(reported, "Strict mode refuses create only on known insufficient space");
+
+            o.space_check = "warn";
+            o.output = directory / "space-warn.zip";
+            int warnings = 0;
+            low.space_warning = [&](const SpaceCheck &space) {
+                ++warnings;
+                return space.status == "insufficient";
+            };
+            create_archive(o, low);
+            check(warnings == 1, "Warn mode prompts once and allows continuation");
+            o.output = directory / "space-warn-cancel.zip";
+            low.space_warning = [](const SpaceCheck &) { return false; };
+            check_error([&] { create_archive(o, low); }, "cancelled",
+                        "Warn mode honors cancellation");
+
+            o.space_check = "off";
+            o.output = directory / "space-off.zip";
+            Control unused;
+            unused.query_space = [](const fs::path &, std::error_code &) -> fs::space_info {
+                throw std::runtime_error("space query must be skipped");
+            };
+            auto off = plan_archive(o, unused);
+            check(off.space_check.status == "off", "Off mode skips space query");
+            o.space_check = "bogus";
+            check_error([&] { plan_archive(o, unused); }, "argument",
+                        "Invalid space check mode is rejected");
+        }
         std::cout << "Core invariants passed\n";
         return 0;
     } catch (const std::exception &e) {

@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · </b>日本語</b> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="README_ZH_TW.md">繁體中文</a> · <b>日本語</b> · <a href="README_KO.md">한국어</a> · <a href="README_EN.md">English</a> · <a href="README_FR.md">Français</a> · <a href="README_RU.md">Русский</a> · <a href="README_AR.md">العربية</a> · <a href="README_TR.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/images/icon.png" width="112" height="112" alt="Evihcra のアイコン" /></p>
 
@@ -8,7 +8,7 @@
 
 ## 📥 ダウンロード
 
-- [GitHub Releases · v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)
+- [GitHub Releases · v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)
 - Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android テストパッケージ。完全パッケージは Evihcra 自身でエンコードし、前の 5 パッケージは約 **10 MiB**。3 ABI の Android APK 自体が 10 MiB を超えるため、Android 完全パッケージは約 **24 MiB**。`SHA256SUMS.txt` を添付。[macOS ビルド状況](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。 
 - [Baidu Netdisk](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000) · 抽出コード：`0000`
 - [Quark Drive](https://pan.quark.cn/s/886145399d4d)
@@ -151,16 +151,15 @@ ZIP32 のサイズ、オフセット、項目数の範囲を超えると ZIP64 �
 
 ## 📝 更新内容
 
-- **未リリース**：7z の AES-256 でファイル名も暗号化できます（既定では無効。CLI では `--encrypt-header` を使用）。[PR #35](https://github.com/Henglie/Evihcra/pull/35) を寄せてくれた [@siquxhe](https://github.com/siquxhe) に感謝します。
-- **未リリース**：7z で BZip2 を多層に連結できます（既定は 1 層。CLI では `--codec bzip2 --layers N`）。サイズは層ごとに乗算されるため、先に `plan` で確認してください。展開には 7-Zip または WinRAR が必要で、Windows 付属の tar では開けません。
+### 0.1.5
 
-### 0.1.4
+- **追加**：Windows / macOS / Android の GUI と CLI で 7z AES-256 のファイル名暗号化に対応。CLI は `--encrypt-header`（7z + AES-256 のみ、既定では無効）。暗号化ヘッダーが varint 境界をまたぐ際の 1 バイトの見積もり誤差も修正。[PR #35](https://github.com/Henglie/Evihcra/pull/35) を寄せてくれた [@siquxhe](https://github.com/siquxhe) に感謝します。
+- **追加**：ZIP の AES-128 / AES-192 / AES-256 を CLI と 3 プラットフォームの暗号化選択欄に追加。ZipCrypto は弱い旧式の互換オプションとして残し、CLI で警告します（JSON は `security_warnings`）。未選択時は引き続き暗号化しません。
+- **追加**：CLI で 7z 内の BZip2 多層連結に対応：`--codec bzip2 --layers N`、`N` は `1..8`、既定は従来どおり 1 層。サイズは層ごとに乗算されるため、先に `plan` で確認してください。展開には 7-Zip または WinRAR が必要です。libarchive（Windows 付属の tar を含む）は多層連結に未対応。[PR #39](https://github.com/Henglie/Evihcra/pull/39) の [@siquxhe](https://github.com/siquxhe) に感謝します。
+- **修正**：Windows で ZIP / 7z を切り替えても暗号化方式を保持し、AES-256 が AES-128 に変わらないように修正。ファイル名暗号化のコントロール ID、古い見積もりの残存、ウィンドウの高さによるボタンの隠れも修正。
+- **開発・検証**：固定内容のテスト入力から再現可能な境界コーパスを作る `tools/corpus_gen.py` を追加。サイズ、SHA-256、独立デコード結果を記録します。暗号化の salt / IV は引き続きランダムです。CI の Google Brotli の版とハッシュを固定し、クロスプラットフォーム検証と文書の定数アンカーのずれを修正。
 
-- **追加**：DEFLATE の混在幅通常ブロックと 15-bit fat block の計画・符号化（Issue #20）。圧縮率上下限の数学証明と検証スクリプト（@0jiyejia0 に感謝）。ビットストリーム／コンテナ予算の早見表と定数整合テスト（@siquxhe に感謝）。繁体字中国語 README（@0w0d に感謝）。
-- **改善**：3 プラットフォーム CI に独立デコーダ相互運用・8 言語ローカライズ・回帰・Google Brotli クロス検証を追加（@siquxhe に感謝）。ZIP / OPC 入力互換性の回帰を追加（@takomitkm に感謝）。Web 版ダウンストリーム `Evihcra-web` の謝辞を追加（@xinaovo）。
-- **修正**：`README_ZH_TW.md` が追跡済みだが配布マニフェスト未登録のため `tools/distribution.py` が `.gitignore drift` を報告していた問題を修正。
-
-完全な履歴は [CHANGELOG.md](CHANGELOG.md) を参照してください。
+本版の詳細は [CHANGELOG.md](CHANGELOG.md)、従来の貢献への謝辞は [開発ガイド](CONTRIBUTING.md#贡献者与致谢) を参照してください。
 
 
 ## 🌈 コミュニティ
@@ -181,3 +180,4 @@ ZIP32 のサイズ、オフセット、項目数の範囲を超えると ZIP64 �
 - 作者：恒烈 / Henglie / EternalBlaze。
 - [Apache License 2.0](LICENSE)。内蔵コンポーネントは [NOTICE](NOTICE) を参照。
 - Copyright © 2026 Henglie.
+- **追加**：出力フォルダーのディスク容量事前確認（Issue #40）。CLI に `--space-check warn|strict|off`（既定 `warn`）を追加。`plan` は JSON で容量状態と `warnings` を報告するだけで拒否しません。`create` で容量不足が判明した場合、`warn` は警告後に続行可能（Windows GUI はダイアログで確認）、`strict` は生成を拒否、`off` は確認を省略します。照会失敗や容量不明では阻塞せず、容量は予約されず、実際の書き込みエラーは従来どおり報告されます。Android の外部保存先（SAF）の空き容量は不明です。

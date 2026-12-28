@@ -74,9 +74,9 @@ Debug APK 含 arm64-v8a / armeabi-v7a / x86_64；Release 默认未签名，需�
 py -3.11 tests/interop.py --exe build/windows-x64-release/Evihcra.exe --sevenzip "C:/Program Files/7-Zip/7z.exe" --report evidence/interop-x64.json
 py -3.11 tests/gui_smoke.py --exe build/windows-x64-release/Evihcra.exe --evidence evidence/ui-compact
 py -3.11 tests/streaming_limits.py --exe build/windows-x64-release/Evihcra.exe --sevenzip "C:/Program Files/7-Zip/7z.exe" --large --report evidence/streaming/large-x64.json
-py -3.11 tests/regression_011.py --exe build/windows-x64-release/Evihcra.exe --report evidence/0.1.1-boundary.json --office
+py -3.11 tests/regression_011.py --exe build/windows-x64-release/Evihcra.exe --report evidence/0.1.5-boundary.json --office
 py -3.11 tests/regressions.py --exe build/windows-x64-release/Evihcra.exe --report evidence/regressions.json
-py -3.11 tests/localization.py --exe build/windows-x64-release/Evihcra.exe --report evidence/0.1.1-localization.json
+py -3.11 tests/localization.py --exe build/windows-x64-release/Evihcra.exe --report evidence/0.1.5-localization.json
 ```
 
 GUI 自动化另需 pywin32、Pillow 与独立 7-Zip（验证 GUI 生成的 AES ZIP）。它只操作本次创建的进程，并恢复运行前的语言、主题和强调色设置。覆盖列表、条件控件、预估后加密生成、设置菜单结构、焦点循环、取消恢复和短窗口布局。菜单的实际鼠标点击、辅助技术、多显示器 DPI 与人工观感仍须人工验收。
@@ -91,7 +91,7 @@ GUI 自动化另需 pywin32、Pillow 与独立 7-Zip（验证 GUI 生成的 AES 
 py -3.11 tools/capture_screenshots.py --exe build/windows-x64-release/Evihcra.exe --images docs/images --evidence evidence/about-readme
 ```
 
-软件内关于页为单页面，只放名称、版本、作者、架构、仓库和构建日期，保留复制信息及内置投喂；没有版权信息、许可证和第三方页签或正文。产品介绍维护中文 `README.md`、日/韩/英/法/俄/阿/土七份 `README_*.md` 和 `介绍文章.md`；八语言 README 首屏互链。作者可直接编辑这些文本。公开仓库为 `Henglie/Evihcra`，当前完整发行附件见 [v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)。
+软件内关于页为单页面，只放名称、版本、作者、架构、仓库和构建日期，保留复制信息及内置投喂；没有版权信息、许可证和第三方页签或正文。产品介绍维护简体中文 `README.md`、繁体中文 `README_ZH_TW.md`、日/韩/英/法/俄/阿/土七份 README 和 `介绍文章.md`；九语言 README 首屏互链，程序界面与 CLI 仍为八语言。作者可直接编辑这些文本。公开仓库为 `Henglie/Evihcra`，当前完整发行附件见 [v0.1.5](https://github.com/Henglie/Evihcra/releases/tag/v0.1.5)。
 
 测试脚本不是产品运行依赖；独立解压器不随应用分发。
 
@@ -103,7 +103,7 @@ py -3.11 tools/capture_screenshots.py --exe build/windows-x64-release/Evihcra.ex
 |---|---|---|---|
 | 可公开实现 | `src/`、`include/`、`cmake/`、CMake 工程、内置依赖及许可 | 是 | 编译进程序；不带源码 |
 | 可公开工程工具 | 清单指定的 `tools/`、`tests/`、格式配置 | 是 | 否 |
-| 可公开文档资源 | 八语言 README、介绍文章、CHANGELOG、CONTRIBUTING、图标与中性截图 | 是 | 按用户包清单附带文档和截图 |
+| 可公开文档资源 | 九语言 README、介绍文章、CHANGELOG、CONTRIBUTING、图标与中性截图 | 是 | 按用户包清单附带文档和截图 |
 | 用户运行产物 | 对应平台的 GUI / CLI | 否，成品另行发行 | 是 |
 | 随包实验资源 | `实验文件/` 中文章演示的三个原文件和 `demo-300.zip` | 是，精确列入白名单 | 是，供直接解压比对 |
 | 内部记录与原始材料 | 协作规则、进度、授权、内部研究、原资料工作副本、证据、缓存、代理启动脚本 | 否 | 否 |
@@ -119,10 +119,10 @@ py -3.11 tools/distribution.py --write-gitignore
 py -3.11 tools/distribution.py --source-output .cache/public-source-review --report evidence/source-export.json
 
 # 构建各目标后，生成本地完整包；输出目录必须不存在
-py -3.11 tools/distribution.py --package-output dist/0.1.1 --report evidence/package-export.json
+py -3.11 tools/distribution.py --package-output dist/0.1.5 --report evidence/package-export.json
 
 # 用 Evihcra 自己编码：其他目标约 10 MiB，Android 完整包约 24 MiB
-py -3.11 tools/distribution.py --package-output dist/0.1.1-self --self-encoder build/windows-x64-release/Evihcra.exe --self-size-mib 10 --self-target-size-mib android-test=24 --report evidence/self-package-export.json
+py -3.11 tools/distribution.py --package-output dist/0.1.5-self --self-encoder build/windows-x64-release/Evihcra.exe --self-size-mib 10 --self-target-size-mib android-test=24 --report evidence/self-package-export.json
 ```
 
 `.gitignore` 由清单生成，采用默认忽略、逐项放行；不能用它代替对已跟踪 Git 历史的审查。正式源码上传前，必须从白名单导出的独立源码树构建，确保不依赖内部目录。内部 `发布清单.md` 记录授权和发行状态，不进入公开源码。完整包使用各自的程序架构，Windows 为 ZIP，Linux CLI 为 tar.xz 并保留可执行权限。生成后逐成员校验路径、大小及 SHA-256，再做独立解包与入口验证；本地打包不等于已上传发行。

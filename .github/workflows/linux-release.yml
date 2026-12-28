@@ -1,0 +1,36 @@
+name: Linux static release package
+on:
+  workflow_dispatch:
+  push:
+    paths: ['src/**', 'include/**', 'third_party/**', 'cmake/**', 'CMakeLists.txt', 'VERSION', 'tests/**', 'tools/package_linux.py', 'tools/distribution.py', 'distribution/manifest.json', 'README*.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/**', '实验文件/**', '.github/workflows/linux-release.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare independent decoders
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          python3 -m venv build/test-env
+          build/test-env/bin/pip install python-docx
+      - name: Build static Linux x64 CLI
+        run: |
+          cmake -S . -B build/linux-x64-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DEVIHCRA_GUI=OFF -DCMAKE_EXE_LINKER_FLAGS=-static
+          cmake --build build/linux-x64-release --parallel 3
+          ctest --test-dir build/linux-x64-release --output-on-failure
+      - name: Package and test the extracted executable
+        run: |
+          build/test-env/bin/python tools/package_linux.py --exe build/linux-x64-release/evihcra-cli --output build/linux-distribution
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Evihcra-linux-x64-cli
+          path: |
+            build/linux-distribution/Evihcra-*-linux-x64-cli.tar.xz
+            build/linux-distribution/SHA256SUMS.txt
+            build/linux-distribution/packages.json
+            build/linux-distribution/interop.json
+            build/linux-distribution/localization.json
+            build/linux-distribution/regression_011.json

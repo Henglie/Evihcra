@@ -61,10 +61,11 @@ std::string text(const std::string &key, const std::string &language) {
                "  --mtime source|now|fixed|YYYY-MM-DD[ HH:MM[:SS]]\n"
                "  --ask-password | --password-stdin\n"
                "  --max-blocks N --max-input-mib N --max-output-mib N (0 = ∞)\n"
+               "  --space-check warn|strict|off\n"
                "  --json --lang zh|ja|ko|en|fr|ru|ar|tr\n"
                "  formats / --version / --help\n\n" +
-               text("budget_note", language) + "\n" + text("zip_password_ascii", language) +
-               "\n" + text("output_exists", language) + "\n";
+               text("budget_note", language) + "\n" + text("space_check_help", language) + "\n" +
+               text("zip_password_ascii", language) + "\n" + text("output_exists", language) + "\n";
     }
     if (language != "zh" && language != "en" && supported_language(language)) {
         static const std::map<std::string, std::array<const char *, 6>> extra = {
@@ -78,6 +79,17 @@ std::string text(const std::string &key, const std::string &language) {
     }
     using Pair = std::pair<const char *, const char *>;
     static const std::map<std::string, Pair> strings = {
+        {"insufficient_space",
+         {"输出目录可用空间不足：需要 {required} 字节，可用 {available} 字节。",
+          "Insufficient space in the output directory: required {required} bytes, available {available} bytes."}},
+        {"space_check_warning", {"仍要继续写入吗？", "Continue writing anyway?"}},
+        {"space_check_continue", {"仍然继续", "Continue anyway"}},
+        {"space_check_cache",
+         {"空间检查仅覆盖应用的本地缓存；外部保存位置（SAF 提供者）的可用空间未知。",
+          "Space checking covers the app's local cache only; available space at the external save destination (SAF provider) is unknown."}},
+        {"space_check_help",
+         {"空间检查默认 warn（警告后可继续）；strict 仅在已知空间不足时拒绝生成；off 关闭检查。查询失败或空间未知不阻塞，plan 不拒绝；检查不预留空间，写入仍可能失败。",
+          "Space check: warn (default) allows continuation; strict refuses create only on known insufficient space; off skips the check. Failed/unknown queries never block, and plan is never refused. Space is not reserved; writes can still fail."}},
         {"bloatli_decoded", {"已解压", "Decompressed"}},
         {"bloatli_valid", {"数据流完整", "Stream verified"}},
         {"bloatli_save_as", {"解压到", "Save decoded file as"}},

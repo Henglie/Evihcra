@@ -386,6 +386,8 @@ std::uint64_t crypt_size(std::uint64_t n, const Options &o, bool directory = fal
     return add64(n, zip_crypt_overhead(o));
 }
 void validate(const Options &o) {
+    if (o.space_check != "warn" && o.space_check != "strict" && o.space_check != "off")
+        throw Error("argument", "--space-check " + o.space_check);
     const std::set<std::string> formats{"zip",     "7z",     "gzip",     "zlib", "xz",
                                         "bz2",     "tar.gz", "tar.xz",  "tar.zlib",
                                         "tar.bz2", "docx",   "xlsx",    "pptx",
@@ -1703,10 +1705,50 @@ Plan plan_archive(const Options &o, const Control &control) {
             throw Error("tolerance");
     }
     control.check();
+    // This is advisory metadata even in strict mode: a plan remains usable on
+    // machines that cannot currently store it. Only create enforces the policy.
+    auto &space = p.space_check;
+    space.mode = o.space_check;
+    space.required_bytes = p.archive_size;
+    space.directory = o.output.parent_path();
+    if (space.directory.empty())
+        space.directory = ".";
+    std::error_code error;
+    auto absolute_parent = fs::absolute(space.directory, error);
+    if (!error)
+        space.directory = absolute_parent;
+    if (o.space_check == "off")
+        space.status = "off";
+    else if (!error) {
+        try {
+            const auto info = control.query_space ? control.query_space(space.directory, error)
+                                                  : fs::space(space.directory, error);
+            // uintmax_t(-1) is the standard unknown-value sentinel. Use available
+            // (quota/user-visible space), never free or capacity.
+            if (!error && info.available != static_cast<std::uintmax_t>(-1)) {
+                space.available_bytes = info.available;
+                space.status = p.archive_size > info.available ? "insufficient" : "sufficient";
+            }
+        } catch (const fs::filesystem_error &) {
+            // An unavailable filesystem/provider is not proof of insufficient space.
+        }
+    }
+    control.check();
     return p;
 }
 Plan create_archive(const Options &o, const Control &control) {
     auto plan = plan_archive(o, control);
+    const auto &space = plan.space_check;
+    control.check();
+    if (space.status == "insufficient") {
+        if (o.space_check == "strict")
+            throw Error("insufficient_space",
+                        "required_bytes=" + std::to_string(space.required_bytes) +
+                            " available_bytes=" + std::to_string(*space.available_bytes), space);
+        if (control.space_warning && !control.space_warning(space))
+            throw Error("cancelled");
+    }
+    control.check();
     AtomicOutput output(o.output, control, o.max_output);
     if (is_zip(o))
         make_zip(output, plan, o, control);
@@ -1735,6 +1777,26 @@ std::string json_escape(const std::string &s) {
             out += c;
     }
     return out;
+}
+std::string space_check_json(const SpaceCheck &space) {
+    return "{\"mode\":\"" + json_escape(space.mode) + "\",\"status\":\"" +
+           json_escape(space.status) + "\",\"required_bytes\":" +
+           std::to_string(space.required_bytes) + ",\"available_bytes\":" +
+           (space.available_bytes ? std::to_string(*space.available_bytes) : "null") +
+           ",\"directory\":\"" + json_escape(utf8(space.directory)) + "\"}";
+}
+std::string space_check_message(const SpaceCheck &space, const std::string &language) {
+    auto message = text("insufficient_space", language);
+    for (const auto &item : {std::make_pair(std::string("{required}"),
+                                          std::to_string(space.required_bytes)),
+                            std::make_pair(std::string("{available}"),
+                                          space.available_bytes
+                                              ? std::to_string(*space.available_bytes) : "?")}) {
+        auto at = message.find(item.first);
+        if (at != std::string::npos)
+            message.replace(at, item.first.size(), item.second);
+    }
+    return message;
 }
 std::string plan_json(const Plan &p, const Options &o, bool written) {
     std::ostringstream out;
@@ -1794,7 +1856,10 @@ std::string plan_json(const Plan &p, const Options &o, bool written) {
     out << "]";
     out << ",\"header_encryption\":" << (o.encrypt_header ? "true" : "false");
     out << ",\"layers\":" << o.layers;
-    out << ",\"security_warnings\":[";
+    out << ",\"space_check\":" << space_check_json(p.space_check) << ",\"warnings\":[";
+    if (p.space_check.status == "insufficient")
+        out << "\"insufficient_space\"";
+    out << "],\"security_warnings\":[";
     if (o.encryption == "zipcrypto")
         out << "\"zipcrypto_weak\"";
     out << "]}";
