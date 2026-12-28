@@ -21,7 +21,7 @@ def main():
     assert b'--space-check warn|strict|off' in help_result.stdout, 'Help omits space check option'
 
     with tempfile.TemporaryDirectory(prefix='evihcra-space-') as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve()
         source = root / 'source.bin'
         source.write_bytes(b'payload' * 16)
         checks = []

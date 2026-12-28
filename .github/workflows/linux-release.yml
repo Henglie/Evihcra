@@ -23,14 +23,14 @@ jobs:
           ctest --test-dir build/linux-x64-release --output-on-failure
       - name: Package and test the extracted executable
         run: |
-          build/test-env/bin/python tools/package_linux.py --exe build/linux-x64-release/evihcra-cli --output build/linux-distribution
+          build/test-env/bin/python tools/package_linux.py --exe build/linux-x64-release/evihcra-cli --output dist/linux-distribution
       - uses: actions/upload-artifact@v4
         with:
           name: Evihcra-linux-x64-cli
           path: |
-            build/linux-distribution/Evihcra-*-linux-x64-cli.tar.xz
-            build/linux-distribution/SHA256SUMS.txt
-            build/linux-distribution/packages.json
-            build/linux-distribution/interop.json
-            build/linux-distribution/localization.json
-            build/linux-distribution/regression_011.json
+            dist/linux-distribution/Evihcra-*-linux-x64-cli.tar.xz
+            dist/linux-distribution/SHA256SUMS.txt
+            dist/linux-distribution/packages.json
+            dist/linux-distribution/interop.json
+            dist/linux-distribution/localization.json
+            dist/linux-distribution/regression_011.json
